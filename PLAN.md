@@ -1,8 +1,8 @@
 # photolab — computational photography for laptop webcams
 
 A CLI tool that captures an image from the laptop webcam and processes it
-through a stack of enhancement layers modelled on how the iPhone camera
-pipeline turns a raw sensor frame into a pleasing JPEG.
+through a stack of enhancement layers modelled on how a modern phone camera
+pipeline turns a sensor frame into a pleasing JPEG.
 
 Status: **plan / pre-implementation**. Nothing built yet.
 
@@ -131,7 +131,7 @@ photolab/
 │   │   │   ├── sharpen.py    # unsharp mask on luma, edge-aware
 │   │   │   ├── vignette.py   # optional *add* vignette (artistic)
 │   │   │   └── portrait.py   # optional depth/face-seeded background blur
-│   │   └── presets/          # iphone-standard.toml, iphone-hdr.toml, natural.toml, bw.toml
+│   │   └── presets/          # standard.toml, hdr.toml, natural.toml, bw.toml
 │   ├── io/
 │   │   ├── read.py
 │   │   ├── write.py          # JPEG q92 4:4:4, TIFF 16-bit, sidecar XMP-ish json
@@ -174,7 +174,7 @@ Order matters more than any individual parameter. The canonical order:
  16  encode         JPEG q92 4:4:4 / 16-bit TIFF / PNG + sidecar
 ```
 
-Steps 8-10 are where "looks like an iPhone" actually happens; 0-5 are where
+Steps 8-10 are where "looks like a good phone photo" actually happens; 0-5 are where
 "looks like a good sensor" happens. The dividing line is 6. Skipping 0-5 gives
 you a graded noisy image, which is worse than the raw webcam.
 
@@ -217,7 +217,7 @@ Export a contact sheet of every stage after each milestone. That is the review a
 ## 6. CLI surface
 
 ```
-photolab capture [-o out.jpg] [--preset iphone-hdr] [--device /dev/video0]
+photolab capture [-o out.jpg] [--preset hdr] [--device /dev/video0]
                  [--size 1920x1080] [--mode single|burst|bracket]
                  [--countdown 3] [--dump-stages DIR] [--keep-raw]
 photolab process IN [-o OUT] [--preset NAME] [--recipe FILE] [--dump-stages DIR]
@@ -236,13 +236,13 @@ Design decisions worth writing down now:
   used. Effective-recipe printing is what makes tuning pleasant.
 - Config home: `$XDG_CONFIG_HOME/photolab/` (calibration data, user presets).
 
-## 7. "iPhone-like" — honest framing
+## 7. "Phone-like" — honest framing
 
 Apple's pipeline is partly algorithmic and partly learned, and partly it is a
 better sensor and a faster lens. What we can genuinely reproduce:
 
 - exposure fusion instead of a single exposure (the biggest single win)
-- Deep Fusion-ish temporal denoise via burst median with alignment
+- temporal denoise via burst median with alignment
 - local tone mapping with highlight rolloff and shadow lift
 - a pleasing, slightly-warm white balance plus skin-tone protection
 - colour-space aware saturation (vibrance, not saturation slider)
@@ -254,7 +254,7 @@ semantic segmentation used for portrait mode. The `portrait` stage is
 therefore explicitly approximate (face-detect or depth-from-defocus seeded),
 and the plan documents it as a toy, not a feature to oversell.
 
-Also: "iPhone-like" is subjective and scene-dependent. The presets should be
+Also: "phone-like" is subjective and scene-dependent. The presets should be
 tuned against a fixed test set of 10-15 shots (backlit window, incandescent
 indoor, mixed daylight, skin in shadow, high-contrast text on white, a red
 object that will fool grey-world, a dark room) captured once and committed as

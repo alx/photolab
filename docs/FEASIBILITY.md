@@ -1,4 +1,4 @@
-# Feasibility of the iPhone-class feature list
+# Feasibility of the phone-grade feature list
 
 Measured on this machine, 2026-12-03, `/dev/video0` = Luxvisions `30c9:00ac`
 "Integrated Camera" in a Lenovo laptop. Every number below was produced by
@@ -35,7 +35,7 @@ at least 10 frames after every change or the bracket looks broken.
 | Quad-pixel binning, 24 MP hybrid merge | **Impossible.** Driver hard-caps at 1920x1080 | **Not possible.** Sensor may be 1080p-only or the USB link caps it; either way we never see more than 2.07 MP. Requesting 3840x2160 returns 1920x1080. Binning is a sensor readout mode we cannot select. |
 | Gyroscope-guided Night Mode alignment | **No IMU.** No IIO devices, no accel/gyro in input | **Not possible as gyro-guided.** Must use image-based registration (ECC/phase correlation) and long-exposure stacking instead. Would need a phone or external IMU. |
 | Optical lens distortion / CA correction | Needs calibration, works on any lens | **Doable.** Already planned as M5. Add lateral CA correction alongside distortion. |
-| Stereo / LiDAR depth bokeh | **No depth sensor**, one camera | **Not possible as LiDAR.** No Z16 format. Stereo impossible with one lens. Doable fallback: monocular depth from a model (MiDaS-class) or face-seeded blur, clearly labelled approximate. |
+| Stereo / LiDAR depth bokeh | **No depth sensor**, one camera | **Not possible as LiDAR.** No Z16 format. Stereo impossible with one lens. **Replaced by GPU monocular depth** (DepthAnything V2 ViT-L, already on disk) — real inferred depth, not a fake, and labelled as estimated rather than measured. See M12. |
 | Customizable tone-mapping styles | pure software | **Doable and cheap.** Recipes already exist; add a style layer. |
 | Linear DNG ProRAW export | **Impossible as ProRAW.** No RAW input | **Not possible.** ProRAW is a DNG carrying mosaic/linear sensor data plus depth/masks. We have no mosaic data at any point. Honest alternative: 16-bit TIFF or a `LinearRaw` DNG of *demosaiced* linear data — technically a DNG, honestly labelled as derived, not ProRAW. |
 
@@ -77,6 +77,43 @@ Everything in 1-8 is worth building. The only thing that must change is the
 naming in the UI and docs, because shipping "RAW/ProRAW/LiDAR/24MP" on top of
 an 8-bit 2 MP YUYV stream would be a lie visible in every output's metadata.
 
+## Naming policy (operator rule, 2026-12-03)
+
+**No Apple product names anywhere** — not in CLI flags, docs, sidecars, commit
+messages or UI. Every feature is named for what it does:
+
+| Rejected name | What we actually build |
+|---|---|
+| Photonic Engine / Deep Fusion | temporal multi-frame fusion (M9) |
+| ProRAW | derived 16-bit DNG export (M14) |
+| LiDAR bokeh | GPU monocular depth-of-field bokeh (M12) |
+| zero shutter lag | retroactive rolling-buffer capture (M8) |
+
+## Depth: GPU inference, not a stand-in
+
+Operator decision 2026-12-03: replace the depth-sensor feature with **depth
+processing on the GPU**, not with a fake.
+
+DepthAnything V2 ViT-L fp16 is **already on disk**:
+`~/Documents/models/diffusion/depthanything/depth_anything_v2_vitl_fp16.safetensors`
+(verified: 640 MB, 407 tensors, all F16, `depth_head.projects.N.*` keys). No
+download needed.
+
+The real blocker: **no torch and no onnxruntime exist anywhere on this machine**
+(checked the venv, system python, and the ComfyUI tree, where `comyfui_venv` is
+an empty dead directory). So M12 must introduce a GPU runtime as an *optional*
+extra. Recommendation: export the safetensors to ONNX and use
+`onnxruntime-gpu`, which is far lighter than a full torch/CUDA stack for an
+inference-only workload.
+
+Budget: ViT-L fp16 at 1080p is roughly 2-3 GB VRAM with tiling; 7145 MiB is
+free, leaving room for the segmentation stage to share the GPU.
+
+Rule for all GPU work: the default install stays CPU-only with no heavy
+dependencies. GPU paths live behind `photolab[gpu]` and must fail with a clear
+message rather than an import traceback.
+
+
 ## Open spikes (do these before committing to the dependent milestones)
 
 - **S1 — exposure control**: **RESOLVED, works.** See above. 3-stop bracket
@@ -85,7 +122,10 @@ an 8-bit 2 MP YUYV stream would be a lie visible in every output's metadata.
 - **S2 — frame timing jitter**: measured median 67.8 ms/frame @1080p. What is
   the distribution, and is there tearing/rolling-shutter skew between
   consecutive frames? Blocks fusion quality.
-- **S3 — segmentation model size/latency** on the 4070 at 1080p. Blocks M7.
+- **S3 — GPU runtime choice** (segmentation M10, depth M12). **No torch and no
+  onnxruntime exist on this machine.** Decide and benchmark: export depthanything
+  safetensors to ONNX + `onnxruntime-gpu`, versus a full torch/CUDA install.
+  Measure cold-start, VRAM and 1080p latency for both before committing.
 - **S4 — DNG validity**: does a hand-written `LinearRaw` DNG open in darktable
   and RawTherapee? Blocks M10.
 - **S5 — long-exposure stacking**: with exposure in manual mode, can we hold a

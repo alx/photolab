@@ -1,13 +1,13 @@
 # photolab
 
-Capture from a laptop webcam and run it through an iPhone-style enhancement
+Capture from a laptop webcam and run it through a phone-style enhancement
 pipeline: alignment, denoising, white balance, tone mapping, local contrast,
 sharpening, and 4:4:4 encoding instead of the driver's muddy default JPEG.
 
 Full design and roadmap: [PLAN.md](PLAN.md).
 
 Status: **M1 complete** — capture and processing plumbing work. The tone stack
-(the layers that actually produce the "iPhone look") lands in M3.
+(the layers that actually produce the pleasing look) lands in M3.
 
 ## Install
 

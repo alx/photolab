@@ -3,7 +3,7 @@
 A recipe is TOML so it can be hand-edited, diffed and copied in bug reports::
 
     [recipe]
-    name = "iphone-standard"
+    name = "standard"
 
     [[stages]]
     name = "denoise"
