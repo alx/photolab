@@ -1,0 +1,21 @@
+#!/bin/sh
+# Regenerate the before/after page whenever a commit lands.
+#
+# The page embeds the commit it was built from, so it must be rebuilt after
+# every commit. The regenerated HTML is intentionally NOT amended into the
+# commit (that would rewrite history and fight with a pre-commit hook). Instead
+# the file is refreshed in the working tree, and the *next* commit picks it up.
+# Running `make site` refreshes it without committing anything.
+set -e
+
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root"
+
+# Never fail a commit because the page could not be built.
+if command -v python3 >/dev/null 2>&1; then
+    python3 docs/web/build.py >/dev/null 2>&1 || true
+else
+    echo "post-commit: python3 not found, skipping site rebuild" >&2
+fi
+
+exit 0

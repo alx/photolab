@@ -1,0 +1,9 @@
+[recipe]
+name = "brighter"
+
+[[stages]]
+name = "passthrough"
+
+[[stages]]
+name = "expose"
+ev = 0.5

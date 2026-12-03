@@ -1,0 +1,6 @@
+{
+  "recipe": "encoding only",
+  "before_caption": "before — 4:2:0 q70",
+  "after_caption": "after — 4:4:4 q92",
+  "note": "Same camera pixels, different encoder. Left mimics what a webcam driver or chat app typically hands you: quality 70 with 4:2:0 chroma subsampling. Right is photolab's encoder: quality 92 with 4:4:4, so colour resolution is never halved. Measured on this frame: +34.6% chroma detail retained, luma unchanged. This is the only layer that exists so far — denoise, white balance and tone mapping are still unbuilt (milestone M3), so no enhancement pair is shown here yet rather than a flattering fake one."
+}

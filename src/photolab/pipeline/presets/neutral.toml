@@ -1,0 +1,5 @@
+[recipe]
+name = "neutral"
+
+[[stages]]
+name = "passthrough"
