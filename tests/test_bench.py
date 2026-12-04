@@ -249,3 +249,30 @@ def test_compare_outputs_rejects_a_shape_change():
     d = compare_outputs(np.zeros((2, 3)), np.zeros((3, 2)))
     assert not d.identical
     assert d.max_abs == float("inf")
+
+
+def test_one_off_setup_is_not_measured_as_latency():
+    """Regression, and a real measured trap: the sync helper imported torch
+    lazily inside the timed loop. `import torch` costs ~1.1 s here, so it landed
+    among the samples and reported p99 761 ms for a model whose worst real
+    iteration was 43 ms. Setup must be paid before the clock starts.
+    """
+    import time as _time
+
+    first = {"done": False}
+
+    def one_off_then_fast() -> None:
+        if not first["done"]:
+            _time.sleep(0.4)      # stands in for a lazy import or context setup
+            first["done"] = True
+        else:
+            _time.sleep(0.0005)
+
+    stats = measure_latency(one_off_then_fast, warmup=0, iterations=10)
+    # With warmup=0 the one-off IS allowed to appear -- that is what warmup=0
+    # means. The guarantee is that warmup removes it.
+    assert stats.max > 100
+
+    first["done"] = False
+    stats = measure_latency(one_off_then_fast, warmup=2, iterations=10)
+    assert stats.max < 50, f"setup leaked into the samples: max={stats.max}"

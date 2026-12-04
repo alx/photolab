@@ -321,6 +321,10 @@ def measure_latency(
     if warmup < 0:
         raise ValueError("warmup must be >= 0")
 
+    # Resolve the sync decision and pay any one-off import before the clock
+    # starts. This is not part of warmup: it is measurement setup.
+    _sync_if_cuda()
+
     for _ in range(warmup):
         fn()
 
@@ -334,29 +338,54 @@ def measure_latency(
     return _stats(samples, warmup)
 
 
-def _sync_if_cuda() -> None:
-    """Make the timing measure completion, not just enqueue.
+# Resolved once at import, never inside a timed loop. `import torch` costs
+# ~1.1 s on this machine, so importing it lazily inside the sync helper put a
+# one-second spike into the samples and produced a p99 of 761 ms for a model
+# whose worst real iteration was 43 ms.
+_TORCH = None
+_TORCH_CHECKED = False
 
-    A GPU call is asynchronous: without a synchronise, the loop times how fast
-    work is *queued*, which is orders of magnitude faster than doing it. This
-    is the single most common way GPU benchmarks come out wrong.
+
+def _torch_module():
+    global _TORCH, _TORCH_CHECKED
+    if not _TORCH_CHECKED:
+        _TORCH_CHECKED = True
+        try:
+            import torch  # no import cost matters here: done once, at first use
+        except ImportError:
+            _TORCH = None
+        else:
+            _TORCH = torch
+    return _TORCH
+
+
+def _sync_needed() -> bool:
+    """Whether the backend returns before the work is done.
+
+    Only a genuinely asynchronous backend needs a synchronise. onnxruntime
+    runs synchronously to its caller, so synchronising around it adds device
+    round-trips for nothing; torch queues work and does need it.
+
+    Resolved once, at first use, so the check never lands inside a timed
+    iteration.
     """
-    try:
-        import torch
+    torch = _torch_module()
+    return torch is not None and torch.cuda.is_available()
 
-        if torch.cuda.is_available():
-            torch.cuda.synchronize()
-            return
-    except ImportError:
-        pass
-    try:
-        import onnxruntime as ort
 
-        # ORT runs synchronously to the caller by default, so nothing to do.
-        # Named explicitly so a future async provider does not silently break.
-        _ = ort
-    except ImportError:
-        pass
+_SYNC = None
+
+
+def _sync_if_cuda() -> None:
+    """Make a timing measure completion rather than enqueue."""
+    global _SYNC
+    if _SYNC is None:
+        _SYNC = _sync_needed()
+    if not _SYNC:
+        return
+    torch = _torch_module()
+    if torch is not None:
+        torch.cuda.synchronize()
 
 
 def _stats(samples: list[float], warmup: int) -> LatencyStats:

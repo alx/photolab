@@ -64,12 +64,18 @@ its output layout between runs would have looked unchanged.
 
 Depth Anything V2 Small fp16, `pynvml` sampling, warmup 3-5.
 
-| input | provider | p50 | VRAM peak | deterministic |
-|---|---|---|---|---|
-| 256x256 crop | CUDA | 19.3 ms | +210 MiB | no (mean 7.8e-4) |
-| 256x256 crop | CPU | 686-858 ms | +0 MiB | yes |
-| 1920x1080 full | CUDA | 39.6 ms | +210 MiB | no (mean 2.1e-4) |
-| 1920x1080 full | CPU | 674 ms | +0 MiB | yes |
+| input | provider | p50 | p95 | VRAM peak | deterministic |
+|---|---|---|---|---|---|
+| 256x256 crop | CUDA | 19.3 ms | 19.9 ms | +210 MiB | no (mean 7.8e-4) |
+| 256x256 crop | CPU | 686-858 ms | - | +0 MiB | yes |
+| 1920x1080 full | CUDA | 39.4 ms | 40.3 ms | +210 MiB | no (mean 4.7e-4) |
+| 1920x1080 full | CPU | 674 ms | - | +0 MiB | yes |
+| 1920x1080 full | TensorRT requested | **605.9 ms** | - | +0 MiB | - |
+
+The TensorRT row is CPU timing. See [tensorrt-status.md](bench/tensorrt-status.md):
+the provider is advertised, fails to load, and onnxruntime silently builds a
+CPU session. Reported without checking, it would read as "TensorRT is 33x
+slower than CUDA" when the truth is the opposite.
 
 Two things worth carrying forward:
 
@@ -94,9 +100,24 @@ growth for a CPU run would be broken.
   `TensorrtExecutionProvider`. See org-qfvh.4; a TRT number obtained via
   fallback would be worse than no number.
 
+### 4. A lazy `import torch` reported a p99 of 761 ms
+
+Installing torch for ONNX export exposed a harness bug that had been sitting
+there: `_sync_if_cuda()` imported torch inside the timed loop, and that import
+costs ~1.1 s on first use. It landed among the samples and reported **p99
+761 ms for a model whose worst real iteration was 43 ms**.
+
+Two fixes: torch is now imported once at first use rather than per call, and
+the sync decision is resolved *before* the clock starts, because ONNX Runtime
+runs synchronously and needs no synchronise at all. p99 went from 761 ms to
+42 ms.
+
+This is the kind of number that would have been believed. It argued against a
+model that was performing perfectly.
+
 ## Test coverage
 
-23 tests in `tests/test_bench.py`, attacking the three lies the harness
+24 tests in `tests/test_bench.py`, attacking the three lies the harness
 exists to prevent rather than checking plumbing: warmup leaking into the
 result, a CPU fallback being reported as GPU, a checksum implying a
 determinism the model does not have, and a reshape hiding inside identical
