@@ -144,14 +144,34 @@ def render(pairs: list[dict[str, str]]) -> str:
     border: 1px solid var(--line); border-radius: 999px;
     padding: .1rem .55rem;
   }}
-  .note {{ padding: 0 1.25rem 1rem; color: var(--muted); font-size: .87rem; }}
-  .cols {{ display: grid; grid-template-columns: 1fr 1fr; }}
-  .cols.three {{ grid-template-columns: 3fr 3fr 2fr; }}
-  @media (max-width: 820px) {{ .cols {{ grid-template-columns: 1fr; }} }}
+  /* One layout for every pair: before, after, info. Keeping the grid fixed
+     means every picture on the page renders at the same size, so pairs can be
+     compared against each other and not just left-to-right within a row. */
+  .cols {{
+    display: grid;
+    grid-template-columns: 1fr 1fr 22rem;
+    align-items: start;
+  }}
+  @media (max-width: 1200px) {{ .cols {{ grid-template-columns: 1fr 1fr; }} }}
+  @media (max-width: 820px)  {{ .cols {{ grid-template-columns: 1fr; }} }}
   .col {{ position: relative; }}
   .col + .col {{ border-left: 1px solid var(--line); }}
   @media (max-width: 820px) {{ .col + .col {{ border-left: 0; border-top: 1px solid var(--line); }} }}
   .col img {{ display: block; width: 100%; height: auto; }}
+  /* The info column is a sidebar, not a third picture: it can be as tall as it
+     likes without changing the size of the images beside it. */
+  .info {{ padding: 1rem 1.25rem 1.25rem; }}
+  .info .note {{ margin: 0 0 1rem; padding: 0; font-size: .85rem; }}
+  .info h3 {{
+    margin: 1.1rem 0 .5rem; font-size: .72rem; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--muted); font-weight: 600;
+  }}
+  .info figure {{ margin: 0; }}
+  .info figure img {{
+    display: block; width: 100%; height: auto;
+    border: 1px solid var(--line); border-radius: 6px;
+  }}
+  .info figcaption {{ margin-top: .4rem; font-size: .75rem; color: var(--muted); }}
   .cap {{
     position: absolute; top: .6rem; left: .6rem;
     background: rgba(0,0,0,.68); backdrop-filter: blur(4px);
@@ -194,23 +214,24 @@ def _render_pair(p: dict[str, str]) -> str:
     if p["recipe"]:
         tags = f'<span class="tag">recipe: {html.escape(p["recipe"])}</span>'
     note = f'<p class="note">{html.escape(p["note"])}</p>' if p["note"] else ""
-    cols_class = "cols three" if p["extra"] else "cols"
-    extra_col = ""
+    # Any artifacts live in the info column, not as a third picture: they are
+    # what drove the transform, not something to compare against the result.
+    artifact = ""
     if p["extra"]:
         cap = p["extra_caption"] or "driving data"
-        extra_col = f"""
-    <div class="col">
-      <img src="pairs/{html.escape(p['extra'])}" alt="{name}, {html.escape(cap)}" loading="lazy">
-      <span class="cap">{html.escape(cap)}</span>
-    </div>"""
+        artifact = f"""
+      <h3>Artifact</h3>
+      <figure>
+        <img src="pairs/{html.escape(p['extra'])}" alt="{name}, {html.escape(cap)}" loading="lazy">
+        <figcaption>{html.escape(cap)}</figcaption>
+      </figure>"""
     return f"""
 <section class="pair">
   <div class="pair-head">
     <h2>{name}</h2>
     {tags}
   </div>
-  {note}
-  <div class="{cols_class}">
+  <div class="cols">
     <div class="col">
       <img src="pairs/{html.escape(p['before'])}" alt="{name}, before" loading="lazy">
       <span class="cap">{html.escape(p['before_caption'])}</span>
@@ -218,7 +239,10 @@ def _render_pair(p: dict[str, str]) -> str:
     <div class="col">
       <img src="pairs/{html.escape(p['after'])}" alt="{name}, after" loading="lazy">
       <span class="cap">{html.escape(p['after_caption'])}</span>
-    </div>{extra_col}
+    </div>
+    <div class="col info">
+      {note}{artifact}
+    </div>
   </div>
 </section>"""
 

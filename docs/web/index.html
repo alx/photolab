@@ -44,14 +44,34 @@
     border: 1px solid var(--line); border-radius: 999px;
     padding: .1rem .55rem;
   }
-  .note { padding: 0 1.25rem 1rem; color: var(--muted); font-size: .87rem; }
-  .cols { display: grid; grid-template-columns: 1fr 1fr; }
-  .cols.three { grid-template-columns: 3fr 3fr 2fr; }
-  @media (max-width: 820px) { .cols { grid-template-columns: 1fr; } }
+  /* One layout for every pair: before, after, info. Keeping the grid fixed
+     means every picture on the page renders at the same size, so pairs can be
+     compared against each other and not just left-to-right within a row. */
+  .cols {
+    display: grid;
+    grid-template-columns: 1fr 1fr 22rem;
+    align-items: start;
+  }
+  @media (max-width: 1200px) { .cols { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 820px)  { .cols { grid-template-columns: 1fr; } }
   .col { position: relative; }
   .col + .col { border-left: 1px solid var(--line); }
   @media (max-width: 820px) { .col + .col { border-left: 0; border-top: 1px solid var(--line); } }
   .col img { display: block; width: 100%; height: auto; }
+  /* The info column is a sidebar, not a third picture: it can be as tall as it
+     likes without changing the size of the images beside it. */
+  .info { padding: 1rem 1.25rem 1.25rem; }
+  .info .note { margin: 0 0 1rem; padding: 0; font-size: .85rem; }
+  .info h3 {
+    margin: 1.1rem 0 .5rem; font-size: .72rem; letter-spacing: .06em;
+    text-transform: uppercase; color: var(--muted); font-weight: 600;
+  }
+  .info figure { margin: 0; }
+  .info figure img {
+    display: block; width: 100%; height: auto;
+    border: 1px solid var(--line); border-radius: 6px;
+  }
+  .info figcaption { margin-top: .4rem; font-size: .75rem; color: var(--muted); }
   .cap {
     position: absolute; top: .6rem; left: .6rem;
     background: rgba(0,0,0,.68); backdrop-filter: blur(4px);
@@ -69,10 +89,10 @@
 <header>
   <h1>photolab — before / after</h1>
   <p class="sub">
-    Images built from commit <code>d90c0b9</code>
+    Images built from commit <code>4a56c62</code>
     on <code>main</code>
-    (2026-12-04T10:09:52+01:00)
-    · site: add the bokeh pair for the webcam frame
+    (2026-12-04T10:12:11+01:00)
+    · site: one three-column layout, before / after / info
   </p>
 </header>
 
@@ -81,7 +101,6 @@
     <h2>camera-encode</h2>
     <span class="tag">recipe: encoding only</span>
   </div>
-  <p class="note">Same camera pixels, different encoder. Left mimics what a webcam driver or chat app typically hands you: quality 70 with 4:2:0 chroma subsampling. Right is photolab&#x27;s encoder: quality 92 with 4:4:4, so colour resolution is never halved. Measured on this frame: +34.6% chroma detail retained, luma unchanged. This pair isolates the encode so the other pairs can be read as real processing rather than encoder artefacts — the bokeh and tone pairs below both go through this encoder.</p>
   <div class="cols">
     <div class="col">
       <img src="pairs/camera-encode.before.jpg" alt="camera-encode, before" loading="lazy">
@@ -91,6 +110,9 @@
       <img src="pairs/camera-encode.after.jpg" alt="camera-encode, after" loading="lazy">
       <span class="cap">after — 4:4:4 q92</span>
     </div>
+    <div class="col info">
+      <p class="note">Same pixels, different encoder. Left is quality 70 with 4:2:0 chroma subsampling, as a webcam driver or chat app typically hands you. Right is photolab&#x27;s encoder: quality 92, 4:4:4, colour resolution never halved. Measured +34.6% chroma detail retained, luma unchanged. This pair isolates the encode so the other pairs read as processing rather than encoder artefacts.</p>
+    </div>
   </div>
 </section>
 
@@ -99,8 +121,7 @@
     <h2>photo-bokeh</h2>
     <span class="tag">recipe: portrait (bokeh, strength 24)</span>
   </div>
-  <p class="note">A real 1920x1080 capture, depth-blurred by an inferred map rather than a face detector or a depth sensor (this machine has none; the driver rejects Z16). DepthAnything V2 ViT-S ran through onnxruntime on the RTX 4070 via CUDA in 31 ms; the third panel is the estimate it produced, and the sidecar records it as monocular-estimated, never measured. The geometry is sane — near keeps more detail than far, and the near/far ordering matches the depth map — but this source is badly out of focus, so there is little sharp detail left for a depth-of-field effect to preserve or remove. Measured: mean luma moves only 0.5103 -&gt; 0.5098 and the change is an RMS of 0.031, which is honest but modest. The earlier version of this page used a synthetic scene because every frame available here was soft; this is the real one, shown as it is rather than dressed up. The stage&#x27;s geometry is better judged from the depth panel than from the blur, until there is a sharp source to work with.</p>
-  <div class="cols three">
+  <div class="cols">
     <div class="col">
       <img src="pairs/photo-bokeh.before.jpg" alt="photo-bokeh, before" loading="lazy">
       <span class="cap">before — original</span>
@@ -109,9 +130,13 @@
       <img src="pairs/photo-bokeh.after.jpg" alt="photo-bokeh, after" loading="lazy">
       <span class="cap">after — depth blur</span>
     </div>
-    <div class="col">
-      <img src="pairs/photo-bokeh-depth-map.jpg" alt="photo-bokeh, depth (inferred)" loading="lazy">
-      <span class="cap">depth (inferred)</span>
+    <div class="col info">
+      <p class="note">Depth-blurred by an inferred map, not a face detector or sensor — this machine has none, and the driver rejects Z16. DepthAnything V2 ViT-S on the RTX 4070 via CUDA in 31 ms; the third panel is what it produced, recorded as monocular-estimated, never measured. RMS change is 0.031, modest, because this source is already soft. Better judged from the depth panel than the blur, until there is a sharper source to work with.</p>
+      <h3>Artifact</h3>
+      <figure>
+        <img src="pairs/photo-bokeh-depth-map.jpg" alt="photo-bokeh, depth (inferred)" loading="lazy">
+        <figcaption>depth (inferred)</figcaption>
+      </figure>
     </div>
   </div>
 </section>
@@ -121,7 +146,6 @@
     <h2>photo-portrait-tuned</h2>
     <span class="tag">recipe: portrait-tuned (bokeh, shadowlift, localcontrast, tonemap)</span>
   </div>
-  <p class="note">The full stack on one frame, in the order that measurably works: depth, then tone. Blurring first means the tone curve sees highlights the blur has already spread out, so it clips nothing at all — 4.47% clipping in the source becomes 0.00%, with 0.05% of the output at pure white against 2.09% in the original. Toning first instead leaves small blown areas that the blur then smears into larger ones (1.05% clipping), and it sharpens detail the blur immediately throws away. Depth is inferred, never measured: DepthAnything V2 ViT-S on the RTX 4070 via CUDA, and the sidecar records it as monocular-estimated. The geometry holds up where it was checked — mean local detail falls 84% in the far quartile, 78% in mid-far, 46% mid-near, and only 20% in the near quartile, which is the ordering a depth-of-field effect should produce. This source is still soft to begin with, so the blur has less to remove than it would on a sharp capture, and the effect reads better in the far field than up close.</p>
   <div class="cols">
     <div class="col">
       <img src="pairs/photo-portrait-tuned.before.jpg" alt="photo-portrait-tuned, before" loading="lazy">
@@ -131,6 +155,9 @@
       <img src="pairs/photo-portrait-tuned.after.jpg" alt="photo-portrait-tuned, after" loading="lazy">
       <span class="cap">after — depth blur + tone stack</span>
     </div>
+    <div class="col info">
+      <p class="note">The full stack, in the order that measurably works: depth, then tone. Blurring first means the tone curve sees highlights already spread out, so it clips nothing — 4.47% in the source becomes 0.00%. Toning first leaves blown areas the blur smears wider (1.05%). Depth is inferred, never measured. Detail falls 84% far, 78% mid-far, 46% mid-near, 20% near.</p>
+    </div>
   </div>
 </section>
 
@@ -139,7 +166,6 @@
     <h2>photo-tuned</h2>
     <span class="tag">recipe: tuned (shadowlift, localcontrast, tonemap)</span>
   </div>
-  <p class="note">The first real tone stack: lift the shadows, restore the local contrast that flattening costs, then roll the highlights off with a knee-and-shoulder curve rather than cutting them. Measured on this pair: mean luma 0.499 → 0.754, local contrast +6.5%, and clipping falls from 4.5% to 0.05% — the blown highlight in the original is recovered, not brightened, with only 0.08% of the output at pure white against 2.09% in the original. Everything happens in linear light: the sRGB values are decoded, scaled, and re-encoded, because multiplying encoded values is not an exposure change. That distinction was a live bug in the `expose` stage, where one stop on an encoded 0.4 gave 0.80 instead of the correct 0.55. Tuned against tests/fixtures/corpus/, where the camera meters for the room and leaves the subject dark, and it holds up on this frame too. It is not a neutral preset: `tuned` assumes the input is underexposed relative to its subject, so applying it to an already-bright frame is a deliberate choice, not a safe default.</p>
   <div class="cols">
     <div class="col">
       <img src="pairs/photo-tuned.before.jpg" alt="photo-tuned, before" loading="lazy">
@@ -149,6 +175,9 @@
       <img src="pairs/photo-tuned.after.jpg" alt="photo-tuned, after" loading="lazy">
       <span class="cap">after — tone stack</span>
     </div>
+    <div class="col info">
+      <p class="note">Lift the shadows, restore the contrast that flattening costs, roll the highlights off with a knee-and-shoulder curve instead of cutting them. Mean luma 0.499 → 0.754, local contrast +6.5%, clipping 4.5% → 0.05% — the blown highlight is recovered, not brightened. All in linear light: multiplying sRGB-encoded values is not an exposure change. Not neutral: this preset assumes the input is underexposed.</p>
+    </div>
   </div>
 </section>
 
@@ -157,8 +186,7 @@
     <h2>webcam-portrait</h2>
     <span class="tag">recipe: portrait-tuned (bokeh, shadowlift, localcontrast, tonemap)</span>
   </div>
-  <p class="note">The whole pipeline on a webcam frame: depth first, then tone. The geometry behaves the way it should — mean local detail falls 84% in the far quartile, 80% mid-far, 60% mid-near and only 31% in the near one, and the third panel is the estimate that drove it, recorded as monocular-estimated in the sidecar rather than measured. The depth map itself has real structure here (std 0.214 against 0.231 for a phone photo of the same frame size), so the estimator is not guessing. What limits this pair is the source, not the stage: this camera is about seven times softer than a phone photo of the same resolution, and the frame is dark, so there is little fine detail for a blur to visibly remove and the runs merge more than they would on a sharp capture. The tone half does the heavy lifting on this image, taking mean luma 0.172 -&gt; 0.499 with clipping unchanged. Compare the phone-photo pair above for what the same blur looks like with detail to spare.</p>
-  <div class="cols three">
+  <div class="cols">
     <div class="col">
       <img src="pairs/webcam-portrait.before.jpg" alt="webcam-portrait, before" loading="lazy">
       <span class="cap">before — webcam, as captured</span>
@@ -167,9 +195,13 @@
       <img src="pairs/webcam-portrait.after.jpg" alt="webcam-portrait, after" loading="lazy">
       <span class="cap">after — depth blur + tone stack</span>
     </div>
-    <div class="col">
-      <img src="pairs/webcam-portrait-depth.jpg" alt="webcam-portrait, depth (inferred)" loading="lazy">
-      <span class="cap">depth (inferred)</span>
+    <div class="col info">
+      <p class="note">The whole pipeline on a webcam frame. Geometry behaves: detail falls 84% far, 80% mid-far, 60% mid-near, 31% near, and the depth estimate has real structure (std 0.214 vs 0.231 for a phone photo). What limits this pair is the source — seven times softer than a phone frame and dark, so runs merge once softened. Compare the phone pair above for the same blur with detail to spare.</p>
+      <h3>Artifact</h3>
+      <figure>
+        <img src="pairs/webcam-portrait-depth.jpg" alt="webcam-portrait, depth (inferred)" loading="lazy">
+        <figcaption>depth (inferred)</figcaption>
+      </figure>
     </div>
   </div>
 </section>
@@ -179,7 +211,6 @@
     <h2>webcam-tuned</h2>
     <span class="tag">recipe: tuned (shadowlift, localcontrast, tonemap)</span>
   </div>
-  <p class="note">The honest showcase for the tone stack, on the source it was built for: a real laptop-webcam frame with exposure locked, where the camera meters for the room and leaves the subject dark. 84.9% of the original sits in the bottom quarter of the range; 0% does afterwards, because the histogram moves to a proper distribution centred around the middle instead of piling up against black. Measured: mean luma 0.172 -&gt; 0.499 (+190%), local contrast +58%, and clipping does not rise (0.02% either side). The softness is real and is not corrected here — this camera&#x27;s sharpness measures 0.00015 against 0.00102 for a phone photo of the same size, about seven times softer, which is why the bokeh pair is illustrated with the phone frame instead. Nothing is claimed about noise: the high-frequency estimate on this frame is 0.0008, low enough that there is almost nothing for a denoiser to remove, and no denoise stage is applied. The same preset was calibrated against all three exposures in the corpus (underexposed, mid, max-bright), where it raises luma 146-357% while never increasing clipping.</p>
   <div class="cols">
     <div class="col">
       <img src="pairs/webcam-tuned.before.jpg" alt="webcam-tuned, before" loading="lazy">
@@ -188,6 +219,9 @@
     <div class="col">
       <img src="pairs/webcam-tuned.after.jpg" alt="webcam-tuned, after" loading="lazy">
       <span class="cap">after — tone stack</span>
+    </div>
+    <div class="col info">
+      <p class="note">The honest showcase, on the source it was built for: a real laptop-webcam frame, exposure locked, camera metering for the room. 84.9% of the original sits in the bottom quarter of the range; 0% does afterwards — the histogram moves off black rather than being multiplied up. Luma 0.172 → 0.499 (+190%), local contrast +58%, clipping unchanged. No denoise: high-frequency estimate is 0.0008, almost nothing to remove.</p>
     </div>
   </div>
 </section>
