@@ -82,9 +82,21 @@ def test_expose_preserves_meta(scene):
 
 # -- every stage, generically ----------------------------------------------
 
+def _ctx_for(name: str) -> StageContext:
+    """Stages needing optional resources get them explicitly.
+
+    `bokeh` deliberately refuses to invent depth geometry when no backend is
+    configured, so the generic per-stage tests opt into synthetic depth rather
+    than relaxing that guarantee.
+    """
+    if name == "bokeh":
+        return StageContext(extras={"allow_synthetic_depth": True})
+    return StageContext()
+
+
 @pytest.mark.parametrize("name", available_stages())
 def test_stage_returns_imagebuf_of_same_geometry(name, scene):
-    out = make_stage(name).apply(scene, StageContext())
+    out = make_stage(name).apply(scene, _ctx_for(name))
     assert isinstance(out, ImageBuf)
     assert out.shape == scene.shape
     assert out.data.dtype == np.float32
@@ -92,13 +104,25 @@ def test_stage_returns_imagebuf_of_same_geometry(name, scene):
 
 @pytest.mark.parametrize("name", available_stages())
 def test_stage_is_deterministic(name, scene):
-    a = make_stage(name).apply(scene, StageContext())
-    b = make_stage(name).apply(scene, StageContext())
+    a = make_stage(name).apply(scene, _ctx_for(name))
+    b = make_stage(name).apply(scene, _ctx_for(name))
     assert np.array_equal(a.data, b.data)
 
 
 @pytest.mark.parametrize("name", available_stages())
 def test_stage_handles_tiny_image(name):
     tiny = ImageBuf.from_rgb_float(np.full((1, 1, 3), 0.5, dtype=np.float32))
-    out = make_stage(name).apply(tiny, StageContext())
+    out = make_stage(name).apply(tiny, _ctx_for(name))
     assert out.shape == (1, 1, 3)
+
+
+# -- trace provenance -------------------------------------------------------
+
+def test_trace_records_stage_provenance_metadata(scene, tmp_path):
+    """The sidecar must say *how* depth was obtained, not just that it was."""
+    from photolab.pipeline.base import Pipeline
+
+    pipe = Pipeline([make_stage("bokeh", strength=6.0)])
+    ctx = StageContext(extras={"allow_synthetic_depth": True})
+    out = pipe.run(scene, ctx)
+    assert pipe.trace[0]["bokeh_method"] == out.meta["bokeh_method"] == "synthetic"

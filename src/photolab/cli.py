@@ -115,7 +115,21 @@ def _add_capture(sub: argparse._SubParsersAction) -> None:
     c.add_argument("--dry-run", action="store_true",
                    help="print the effective recipe and exit without touching hardware")
     c.add_argument("--fake", action="store_true", help=argparse.SUPPRESS)
+    _add_depth_options(c)
     c.set_defaults(func=cmd_capture)
+
+
+def _add_depth_options(p: argparse.ArgumentParser) -> None:
+    """Depth flags shared by capture and process.
+
+    Bokeh needs a depth map and refuses to invent one, so the backend is an
+    explicit choice rather than a silent default. `--allow-synthetic-depth` is
+    named to sound like the cheat it is.
+    """
+    p.add_argument("--depth-model", default=None, metavar="PATH",
+                   help="ONNX depth model for the bokeh stage (DepthAnything V2)")
+    p.add_argument("--allow-synthetic-depth", action="store_true",
+                   help="let bokeh use fake geometry instead of a model (preview only)")
 
 
 def _add_process(sub: argparse._SubParsersAction) -> None:
@@ -129,6 +143,7 @@ def _add_process(sub: argparse._SubParsersAction) -> None:
                    help="write one JPEG per pipeline stage into DIR")
     p.add_argument("--dry-run", action="store_true",
                    help="print the effective recipe and the files that would be written")
+    _add_depth_options(p)
     p.set_defaults(func=cmd_process)
 
 
@@ -152,7 +167,7 @@ def _add_presets(sub: argparse._SubParsersAction) -> None:
 def cmd_capture(args: argparse.Namespace) -> int:
     recipe = _resolve_recipe(args)
     pipe = recipe.to_pipeline()
-    ctx = StageContext(calibration_dir=calibration_dir())
+    ctx = _stage_context(args)
 
     out = Path(args.output) if args.output else Path(f"capture-{_stamp()}{DEFAULT_SUFFIX}")
     size = _parse_size(args.size)
@@ -197,7 +212,7 @@ def cmd_capture(args: argparse.Namespace) -> int:
 def cmd_process(args: argparse.Namespace) -> int:
     recipe = _resolve_recipe(args)
     pipe = recipe.to_pipeline()
-    ctx = StageContext(calibration_dir=calibration_dir())
+    ctx = _stage_context(args)
 
     paths = expand_inputs(args.inputs)
     if not paths:
@@ -279,6 +294,30 @@ def _resolve_recipe(args: argparse.Namespace) -> Recipe:
     if args.preset:
         return load_preset(args.preset)
     return neutral_recipe()
+
+
+def _stage_context(args: argparse.Namespace) -> StageContext:
+    """Build the stage context, wiring a depth backend only when asked for.
+
+    The model path is checked here so a typo fails before the camera opens or
+    the batch starts, and the ONNX session is built once and shared by every
+    stage and every file rather than reloaded per image.
+    """
+    ctx = StageContext(calibration_dir=calibration_dir())
+
+    model = getattr(args, "depth_model", None)
+    if model:
+        path = Path(model)
+        if not path.is_file():
+            raise FileNotFoundError(f"depth model not found: {path}")
+        from photolab.depth import OnnxDepthEstimator
+
+        ctx.extras["depth_estimator"] = OnnxDepthEstimator(str(path))
+
+    if getattr(args, "allow_synthetic_depth", False):
+        ctx.extras["allow_synthetic_depth"] = True
+
+    return ctx
 
 
 def _parse_size(text: str) -> tuple[int, int]:

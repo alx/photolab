@@ -88,6 +88,11 @@ class Pipeline:
                     "expected ImageBuf"
                 )
             entry = _summarise(stage.name, before, current, elapsed_ms)
+            # Stages may annotate provenance (e.g. bokeh's depth method); carry
+            # anything new into the trace so the sidecar can state it.
+            for key, value in current.meta.items():
+                if key not in before.meta and key not in entry:
+                    entry[key] = value
             self.trace.append(entry)
             log.debug("stage %-16s %6.1f ms", stage.name, entry["ms"])
             if dump_dir is not None:

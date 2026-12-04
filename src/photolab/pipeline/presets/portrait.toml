@@ -1,0 +1,9 @@
+[recipe]
+name = "portrait"
+
+[[stages]]
+name = "bokeh"
+strength = 14.0
+focus = 0.75
+falloff = 2.0
+matte_radius = 24

@@ -170,7 +170,7 @@ Order matters more than any individual parameter. The canonical order:
  12  skintone       gentle skin hue/luma correction
  13  sharpen        luma unsharp mask, halo-suppressed
  14  vignette       optional artistic vignette
- 15  portrait       optional background blur
+ 15  bokeh          optional background blur    <- needs a depth backend
  16  encode         JPEG q92 4:4:4 / 16-bit TIFF / PNG + sidecar
 ```
 
@@ -212,6 +212,11 @@ Export a contact sheet of every stage after each milestone. That is the review a
 - `tonemap`/`localcontrast`: monotonic, maps `[0,1] -> [0,1]`, no clipping
   of the mid-grey anchor.
 - `sharpen`: doesn't clip; halo metric bounded near a high-contrast edge.
+- `bokeh`: sharpness retained falls monotonically with distance from the
+  focus plane; the variable-blur weights are a partition of unity (a half-weight
+  pixel lands *between* sharp and blurred); with no depth backend it raises
+  rather than inventing geometry; `bokeh_method` reaches the sidecar and is
+  never `measured`. See `docs/SPIKE-S3-GPU-DEPTH.md` for the backend decision.
 - `pipeline`: same input + same recipe => identical output bytes (golden test).
 
 ## 6. CLI surface
@@ -250,9 +255,11 @@ better sensor and a faster lens. What we can genuinely reproduce:
 
 What we cannot reproduce and should not pretend to: sensor dynamic range,
 optical stabilisation, per-pixel phase-detect derived depth, and the learned
-semantic segmentation used for portrait mode. The `portrait` stage is
-therefore explicitly approximate (face-detect or depth-from-defocus seeded),
-and the plan documents it as a toy, not a feature to oversell.
+semantic segmentation used for portrait mode. This machine has no depth sensor
+(the driver rejects Z16), so the `bokeh` stage infers depth from a single image
+with a monocular model. It is labelled as inferred everywhere — in the code, in
+`docs/SPIKE-S3-GPU-DEPTH.md`, and in every sidecar trace via `bokeh_method`. It
+is documented as a toy, not a feature to oversell.
 
 Also: "phone-like" is subjective and scene-dependent. The presets should be
 tuned against a fixed test set of 10-15 shots (backlit window, incandescent

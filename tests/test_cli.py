@@ -150,3 +150,62 @@ def test_capture_from_real_camera(tmp_path):
     out = tmp_path / "real.jpg"
     assert main(["capture", "-o", str(out), "--size", "640x480"]) == 0
     assert out.exists()
+
+
+# -- depth / bokeh wiring ---------------------------------------------------
+
+def _bokeh_recipe(tmp_path):
+    recipe = tmp_path / "bokeh.toml"
+    recipe.write_text(
+        '[recipe]\nname = "portrait"\n\n[[stages]]\nname = "bokeh"\nstrength = 10.0\n'
+    )
+    return recipe
+
+
+def test_bokeh_preset_fails_loudly_without_a_depth_backend(tmp_path, capsys):
+    """A bokeh stage with no depth model must refuse, not invent geometry."""
+    out = tmp_path / "s.jpg"
+    rc = main(["capture", "--fake", "--size", "64x48", "-o", str(out),
+               "--recipe", str(_bokeh_recipe(tmp_path))])
+    assert rc == 1
+    assert "depth backend" in capsys.readouterr().err
+
+
+def test_capture_allows_explicit_synthetic_depth(tmp_path):
+    out = tmp_path / "s.jpg"
+    assert main(["capture", "--fake", "--size", "64x48", "-o", str(out),
+                 "--recipe", str(_bokeh_recipe(tmp_path)),
+                 "--allow-synthetic-depth"]) == 0
+    assert out.exists()
+
+
+def test_missing_depth_model_fails_before_capture(tmp_path, capsys):
+    out = tmp_path / "s.jpg"
+    rc = main(["capture", "-o", str(out), "--depth-model", str(tmp_path / "nope.onnx")])
+    assert rc == 1
+    assert "depth model not found" in capsys.readouterr().err
+    assert not out.exists()
+
+
+def test_process_accepts_depth_flags(tmp_path, capsys):
+    """The batch path needs the same escape hatch as capture, or bokeh is unusable."""
+    src = tmp_path / "in.png"
+    main(["capture", "--fake", "--size", "32x24", "-o", str(src)])
+    capsys.readouterr()
+    out = tmp_path / "out.jpg"
+    assert main(["process", str(src), "-o", str(out),
+                 "--recipe", str(_bokeh_recipe(tmp_path)),
+                 "--allow-synthetic-depth"]) == 0
+    assert out.exists()
+
+
+def test_portrait_preset_exists_and_uses_bokeh(capsys):
+    assert main(["presets", "portrait"]) == 0
+    out = capsys.readouterr().out
+    assert 'name = "bokeh"' in out
+
+
+def test_every_shipped_preset_is_valid(capsys):
+    """A preset that cannot construct its stages is a broken promise."""
+    assert main(["presets", "--dry-run"]) == 0
+    assert "portrait" in capsys.readouterr().out

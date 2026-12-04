@@ -71,7 +71,7 @@ compression.
 ## Testing
 
 ```bash
-.venv/bin/python -m pytest              # 99 tests, no camera needed
+.venv/bin/python -m pytest              # 129 tests, no camera needed
 .venv/bin/python -m pytest -m camera    # real hardware (3 tests)
 .venv/bin/ruff check src tests
 ```
@@ -113,11 +113,16 @@ src/photolab/
 ├── cli.py           argparse entry point
 ├── config.py        recipes, presets, XDG paths
 ├── imagebuf.py      the one canonical buffer: float32 RGB in [0,1]
+├── depth.py         pluggable depth estimators (ONNX, synthetic)
 ├── capture/         v4l2 (cv2), file, fake backends
 ├── pipeline/        stage protocol, registry, runner
+│   ├── presets/     shipped recipes (passthrough, brighter, portrait)
 │   └── stages/      one module per layer
 └── io/              encoders and sidecars
 ```
+
+`docs/SPIKE-S3-GPU-DEPTH.md` records the measured cost of the depth backend.
+`spikes/` holds throwaway measurement scripts referenced by the docs.
 
 Two invariants worth knowing before you add a stage:
 
@@ -126,3 +131,6 @@ Two invariants worth knowing before you add a stage:
 2. **Stages are pure.** `apply(buf, ctx) -> ImageBuf`. No I/O, no globals, no
    mutating the input. Returning something that is not an `ImageBuf` is a hard
    error, not a silent bug.
+3. **Provenance is recorded, not assumed.** A stage that infers something
+   instead of measuring it (bokeh's depth) sets it on `ImageBuf.meta`, and the
+   runner copies it into the trace so the sidecar can state it.
