@@ -100,7 +100,7 @@ compression.
 ## Testing
 
 ```bash
-.venv/bin/python -m pytest              # 210 tests, no camera needed
+.venv/bin/python -m pytest              # 231 tests, no camera needed
 .venv/bin/python -m pytest -m camera    # real hardware (3 tests)
 .venv/bin/ruff check src tests
 ```
