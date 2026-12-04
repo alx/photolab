@@ -69,34 +69,12 @@
 <header>
   <h1>photolab — before / after</h1>
   <p class="sub">
-    Built from commit <code>47a45c6</code>
+    Built from commit <code>8d3c740</code>
     on <code>main</code>
-    (2026-12-04T09:35:44+01:00)
-    · bokeh: fix the variable-blur brightening bug, run depth on CUDA 12
+    (2026-12-04T09:35:46+01:00)
+    · site: rebuild page against 47a45c6
   </p>
 </header>
-
-<section class="pair">
-  <div class="pair-head">
-    <h2>bokeh</h2>
-    <span class="tag">recipe: portrait (bokeh, strength 22)</span>
-  </div>
-  <p class="note">Depth-of-field blur driven by an inferred depth map, not by a face detector and not by a real depth sensor (this machine has none; the driver rejects Z16). The scene is synthetic — a sharp brick wall in front of a city-block backdrop — because the webcam here only produces very soft frames, and blurring something already soft proves nothing. The third panel is the estimate that drove the effect. Depth comes from DepthAnything V2 ViT-S through onnxruntime on the RTX 4070 via CUDA, and every output records it as monocular-estimated, never measured. Measured on this pair: the near wall keeps 58% of its edge energy, the far buildings keep 28%, the sky is untouched — blur rises monotonically with distance from the focus plane, which is what separates real depth of field from a masked blur. A prior bug in this stage brightened images ~2.7x under spatially varying weights; the fix is pinned by a regression test on mean preservation.</p>
-  <div class="cols three">
-    <div class="col">
-      <img src="pairs/bokeh.before.jpg" alt="bokeh, before" loading="lazy">
-      <span class="cap">before — sharp</span>
-    </div>
-    <div class="col">
-      <img src="pairs/bokeh.after.jpg" alt="bokeh, after" loading="lazy">
-      <span class="cap">after — depth blur</span>
-    </div>
-    <div class="col">
-      <img src="pairs/bokeh-depth-map.jpg" alt="bokeh, depth (inferred)" loading="lazy">
-      <span class="cap">depth (inferred)</span>
-    </div>
-  </div>
-</section>
 
 <section class="pair">
   <div class="pair-head">
@@ -112,6 +90,28 @@
     <div class="col">
       <img src="pairs/camera-encode.after.jpg" alt="camera-encode, after" loading="lazy">
       <span class="cap">after — 4:4:4 q92</span>
+    </div>
+  </div>
+</section>
+
+<section class="pair">
+  <div class="pair-head">
+    <h2>photo-bokeh</h2>
+    <span class="tag">recipe: portrait (bokeh, strength 24)</span>
+  </div>
+  <p class="note">A real 1920x1080 capture, depth-blurred by an inferred map rather than a face detector or a depth sensor (this machine has none; the driver rejects Z16). DepthAnything V2 ViT-S ran through onnxruntime on the RTX 4070 via CUDA in 31 ms; the third panel is the estimate it produced, and the sidecar records it as monocular-estimated, never measured. The geometry is sane — near keeps more detail than far, and the near/far ordering matches the depth map — but this source is badly out of focus, so there is little sharp detail left for a depth-of-field effect to preserve or remove. Measured: mean luma moves only 0.5103 -&gt; 0.5098 and the change is an RMS of 0.031, which is honest but modest. The earlier version of this page used a synthetic scene because every frame available here was soft; this is the real one, shown as it is rather than dressed up. The stage&#x27;s geometry is better judged from the depth panel than from the blur, until there is a sharp source to work with.</p>
+  <div class="cols three">
+    <div class="col">
+      <img src="pairs/photo-bokeh.before.jpg" alt="photo-bokeh, before" loading="lazy">
+      <span class="cap">before — original</span>
+    </div>
+    <div class="col">
+      <img src="pairs/photo-bokeh.after.jpg" alt="photo-bokeh, after" loading="lazy">
+      <span class="cap">after — depth blur</span>
+    </div>
+    <div class="col">
+      <img src="pairs/photo-bokeh-depth-map.jpg" alt="photo-bokeh, depth (inferred)" loading="lazy">
+      <span class="cap">depth (inferred)</span>
     </div>
   </div>
 </section>

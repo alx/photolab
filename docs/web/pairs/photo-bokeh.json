@@ -1,0 +1,8 @@
+{
+  "recipe": "portrait (bokeh, strength 24)",
+  "before_caption": "before — original",
+  "after_caption": "after — depth blur",
+  "extra": "photo-bokeh-depth-map.jpg",
+  "extra_caption": "depth (inferred)",
+  "note": "A real 1920x1080 capture, depth-blurred by an inferred map rather than a face detector or a depth sensor (this machine has none; the driver rejects Z16). DepthAnything V2 ViT-S ran through onnxruntime on the RTX 4070 via CUDA in 31 ms; the third panel is the estimate it produced, and the sidecar records it as monocular-estimated, never measured. The geometry is sane — near keeps more detail than far, and the near/far ordering matches the depth map — but this source is badly out of focus, so there is little sharp detail left for a depth-of-field effect to preserve or remove. Measured: mean luma moves only 0.5103 -> 0.5098 and the change is an RMS of 0.031, which is honest but modest. The earlier version of this page used a synthetic scene because every frame available here was soft; this is the real one, shown as it is rather than dressed up. The stage's geometry is better judged from the depth panel than from the blur, until there is a sharp source to work with."
+}
