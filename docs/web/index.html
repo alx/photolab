@@ -69,10 +69,10 @@
 <header>
   <h1>photolab — before / after</h1>
   <p class="sub">
-    Images built from commit <code>66515e3</code>
+    Images built from commit <code>5a0c5b9</code>
     on <code>main</code>
-    (2026-12-04T10:06:37+01:00)
-    · portrait-tuned: compose the depth blur with the tone stack
+    (2026-12-04T10:07:56+01:00)
+    · site: show the tone stack on a webcam frame, where it earns its keep
   </p>
 </header>
 
@@ -147,6 +147,24 @@
     </div>
     <div class="col">
       <img src="pairs/photo-tuned.after.jpg" alt="photo-tuned, after" loading="lazy">
+      <span class="cap">after — tone stack</span>
+    </div>
+  </div>
+</section>
+
+<section class="pair">
+  <div class="pair-head">
+    <h2>webcam-tuned</h2>
+    <span class="tag">recipe: tuned (shadowlift, localcontrast, tonemap)</span>
+  </div>
+  <p class="note">The honest showcase for the tone stack, on the source it was built for: a real laptop-webcam frame with exposure locked, where the camera meters for the room and leaves the subject dark. 84.9% of the original sits in the bottom quarter of the range; 0% does afterwards, because the histogram moves to a proper distribution centred around the middle instead of piling up against black. Measured: mean luma 0.172 -&gt; 0.499 (+190%), local contrast +58%, and clipping does not rise (0.02% either side). The softness is real and is not corrected here — this camera&#x27;s sharpness measures 0.00015 against 0.00102 for a phone photo of the same size, about seven times softer, which is why the bokeh pair is illustrated with the phone frame instead. Nothing is claimed about noise: the high-frequency estimate on this frame is 0.0008, low enough that there is almost nothing for a denoiser to remove, and no denoise stage is applied. The same preset was calibrated against all three exposures in the corpus (underexposed, mid, max-bright), where it raises luma 146-357% while never increasing clipping.</p>
+  <div class="cols">
+    <div class="col">
+      <img src="pairs/webcam-tuned.before.jpg" alt="webcam-tuned, before" loading="lazy">
+      <span class="cap">before — webcam, as captured</span>
+    </div>
+    <div class="col">
+      <img src="pairs/webcam-tuned.after.jpg" alt="webcam-tuned, after" loading="lazy">
       <span class="cap">after — tone stack</span>
     </div>
   </div>
