@@ -48,6 +48,30 @@ photolab presets
 photolab presets brighter
 ```
 
+### Depth-of-field blur (bokeh)
+
+Depth is *inferred* by a monocular model, never measured — there is no depth
+sensor here. The stage refuses to run without a backend rather than invent
+geometry.
+
+```bash
+# one-time: CUDA 12 runtime + the model (47 MB)
+uv pip install --python .venv/bin/python 'photolab[depth]'
+curl -L -o ~/Documents/models/depth/depth_anything_v2_small_fp16.onnx \
+  https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model_fp16.onnx
+
+photolab process shot.jpg -o portrait.jpg --preset portrait \
+    --depth-model ~/Documents/models/depth/depth_anything_v2_small_fp16.onnx
+
+# preview the geometry with no model at all
+photolab process shot.jpg -o preview.jpg --preset portrait --allow-synthetic-depth
+```
+
+Measured on this machine: 20-30 ms per 1080p frame on the 4070, ~650 ms on CPU.
+`docs/SPIKE-S3-GPU-DEPTH.md` has the details, including why onnxruntime must be
+pinned to the CUDA 12 line and why `get_available_providers()` cannot be
+trusted.
+
 Every output gets a `.json` sidecar recording the recipe, the source device,
 per-stage timings and how much of the image was clipped before and after each
 stage. That makes any result reproducible and explainable.

@@ -11,7 +11,15 @@ dependencies = [
 
 [project.optional-dependencies]
 gpu = ["torch>=2.4"]
-depth = ["onnxruntime-gpu>=1.20"]
+# CUDA 12 build. onnxruntime-gpu >= 1.23 is built against CUDA 13, which this
+# machine does not have, and it fails *silently* to a CPU session rather than
+# erroring. The nvidia-*-cu12 wheels provide cuBLAS/cuDNN without touching the
+# system CUDA install; src/photolab/depth.py preloads them.
+depth = [
+    "onnxruntime-gpu==1.22.*",
+    "nvidia-cublas-cu12>=12",
+    "nvidia-cudnn-cu12>=9",
+]
 dev = ["pytest>=8", "ruff", "mypy"]
 
 [project.scripts]

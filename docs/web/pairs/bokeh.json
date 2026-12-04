@@ -1,0 +1,8 @@
+{
+  "recipe": "portrait (bokeh, strength 22)",
+  "before_caption": "before — sharp",
+  "after_caption": "after — depth blur",
+  "note": "Depth-of-field blur driven by an inferred depth map, not by a face detector and not by a real depth sensor (this machine has none; the driver rejects Z16). The scene is synthetic — a sharp brick wall in front of a city-block backdrop — because the webcam here only produces very soft frames, and blurring something already soft proves nothing. The third panel is the estimate that drove the effect. Depth comes from DepthAnything V2 ViT-S through onnxruntime on the RTX 4070 via CUDA, and every output records it as monocular-estimated, never measured. Measured on this pair: the near wall keeps 58% of its edge energy, the far buildings keep 28%, the sky is untouched — blur rises monotonically with distance from the focus plane, which is what separates real depth of field from a masked blur. A prior bug in this stage brightened images ~2.7x under spatially varying weights; the fix is pinned by a regression test on mean preservation.",
+  "extra": "bokeh-depth-map.jpg",
+  "extra_caption": "depth (inferred)"
+}

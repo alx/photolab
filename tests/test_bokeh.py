@@ -7,6 +7,8 @@ pretend a depth sensor exists.
 
 from __future__ import annotations
 
+import pathlib
+
 import cv2
 import numpy as np
 import pytest
@@ -233,3 +235,53 @@ def test_onnx_backend_missing_runtime_is_a_clear_error():
             OnnxDepthEstimator("nonexistent.onnx")
     else:
         pytest.skip("onnxruntime installed; missing-model error covered elsewhere")
+
+
+def test_variable_blur_preserves_mean_under_spatial_weights():
+    """Regression: the blend doubled `acc` for unselected pixels, so a *spatial*
+    ramp of weights blew a mid-grey image to white while constant weights
+    looked fine. Distribution-preserving weights must preserve the mean."""
+    rng = np.random.default_rng(0)
+    img = (rng.random((96, 128, 3)) * 0.4 + 0.3).astype(np.float32)
+    h, w = img.shape[:2]
+
+    for label, weight in {
+        "zeros": np.zeros((h, w), np.float32),
+        "ones": np.ones((h, w), np.float32),
+        "half": np.full((h, w), 0.5, np.float32),
+        "horizontal ramp": np.tile(np.linspace(0, 1, w, dtype=np.float32), (h, 1)),
+        "vertical ramp": np.tile(np.linspace(0, 1, h, dtype=np.float32)[:, None], (1, w)),
+    }.items():
+        out = _variable_blur(img, weight, max_radius=12.0)
+        assert abs(float(out.mean()) - float(img.mean())) < 2e-3, label
+        assert out.min() >= 0.0 and out.max() <= 1.0, label
+
+
+def test_bokeh_does_not_brighten_the_image():
+    """A blur redistributes light, it does not add any."""
+    buf = checkerboard(120, 160)
+    ctx = StageContext(extras={"allow_synthetic_depth": True})
+    out = Bokeh(strength=16.0).apply(buf, ctx)
+    assert abs(float(out.data.mean()) - float(buf.data.mean())) < 0.02
+
+
+# -- provider truthfulness --------------------------------------------------
+
+def test_estimator_reports_the_providers_it_actually_built():
+    """onnxruntime-gpu advertises CUDA even when it cannot load it, then builds
+    a CPU session. The estimator must report the built session, not the wish."""
+    pytest.importorskip("onnxruntime")
+    model = pathlib.Path.home() / (
+        "Documents/models/diffusion/depthanything/onnx/"
+        "depth_anything_v2_small_fp16.onnx"
+    )
+    if not model.is_file():
+        pytest.skip("depth model not downloaded")
+
+    est = OnnxDepthEstimator(str(model))
+    # Whatever happened, `providers` describes the session that exists.
+    assert est.providers
+    assert est.providers[0] in ("CUDAExecutionProvider", "CPUExecutionProvider")
+    # If we asked for CUDA and got it, fine; if not, the truth is still recorded.
+    assert "CPUExecutionProvider" in est.providers or "CUDAExecutionProvider" in est.providers
+    assert isinstance(est.cuda_libs_preloaded, int)

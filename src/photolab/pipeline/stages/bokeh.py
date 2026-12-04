@@ -188,8 +188,12 @@ def _variable_blur(rgb: np.ndarray, weight: np.ndarray, max_radius: float,
         sel = lo == i
         if not sel.any():
             continue
-        w_sel = sel[..., None]
-        acc += np.where(w_sel, pyramid[i] * (1.0 - frac), acc)
-        acc += np.where(w_sel, pyramid[i + 1] * frac, 0.0)
+        # Both contributions go into one masked add. An earlier version used
+        # two `np.where(sel, value, acc)` statements, and the `else acc` branch
+        # added `acc` back into itself, doubling everything accumulated so far.
+        # With constant weights every pixel lands in the same layer and the bug
+        # is invisible; with a spatial ramp it blew a mid-grey image to white.
+        blended = pyramid[i] * (1.0 - frac) + pyramid[i + 1] * frac
+        acc += np.where(sel[..., None], blended, 0.0)
 
     return np.clip(acc, 0.0, 1.0)

@@ -68,14 +68,24 @@ def collect_pairs() -> list[dict[str, str]]:
                 meta = json.loads(meta_path.read_text())
             except json.JSONDecodeError:
                 print(f"warning: bad JSON in {meta_path}", file=sys.stderr)
+        # Optional third panel: an intermediate artifact (a depth map, a mask).
+        # Named in the JSON via "extra": "<filename>" so a pair can show what
+        # drove the transform, not just its input and output.
+        extra_name = meta.get("extra", "")
+        extra = PAIRS / extra_name if extra_name else None
+        if extra is not None and not extra.is_file():
+            print(f"warning: extra image missing for {stem}: {extra}", file=sys.stderr)
+            extra = None
         pairs.append({
             "name": stem,
             "before": befores[stem].name,
             "after": afters[stem].name,
+            "extra": extra.name if extra else "",
             "recipe": meta.get("recipe", ""),
             "note": meta.get("note", ""),
             "before_caption": meta.get("before_caption", "before"),
             "after_caption": meta.get("after_caption", "after"),
+            "extra_caption": meta.get("extra_caption", ""),
         })
     return pairs
 
@@ -136,6 +146,7 @@ def render(pairs: list[dict[str, str]]) -> str:
   }}
   .note {{ padding: 0 1.25rem 1rem; color: var(--muted); font-size: .87rem; }}
   .cols {{ display: grid; grid-template-columns: 1fr 1fr; }}
+  .cols.three {{ grid-template-columns: 3fr 3fr 2fr; }}
   @media (max-width: 820px) {{ .cols {{ grid-template-columns: 1fr; }} }}
   .col {{ position: relative; }}
   .col + .col {{ border-left: 1px solid var(--line); }}
@@ -180,6 +191,15 @@ def _render_pair(p: dict[str, str]) -> str:
     if p["recipe"]:
         tags = f'<span class="tag">recipe: {html.escape(p["recipe"])}</span>'
     note = f'<p class="note">{html.escape(p["note"])}</p>' if p["note"] else ""
+    cols_class = "cols three" if p["extra"] else "cols"
+    extra_col = ""
+    if p["extra"]:
+        cap = p["extra_caption"] or "driving data"
+        extra_col = f"""
+    <div class="col">
+      <img src="pairs/{html.escape(p['extra'])}" alt="{name}, {html.escape(cap)}" loading="lazy">
+      <span class="cap">{html.escape(cap)}</span>
+    </div>"""
     return f"""
 <section class="pair">
   <div class="pair-head">
@@ -187,7 +207,7 @@ def _render_pair(p: dict[str, str]) -> str:
     {tags}
   </div>
   {note}
-  <div class="cols">
+  <div class="{cols_class}">
     <div class="col">
       <img src="pairs/{html.escape(p['before'])}" alt="{name}, before" loading="lazy">
       <span class="cap">{html.escape(p['before_caption'])}</span>
@@ -195,7 +215,7 @@ def _render_pair(p: dict[str, str]) -> str:
     <div class="col">
       <img src="pairs/{html.escape(p['after'])}" alt="{name}, after" loading="lazy">
       <span class="cap">{html.escape(p['after_caption'])}</span>
-    </div>
+    </div>{extra_col}
   </div>
 </section>"""
 
