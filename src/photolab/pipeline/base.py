@@ -44,6 +44,37 @@ class Stage(Protocol):
         ...
 
 
+@runtime_checkable
+class StatefulStage(Protocol):
+    """A stage that carries state between frames.
+
+    Exists because RVM's recurrent path measured 3.60 ms against 2.86 ms
+    stateless (docs/bench/rvm-realtime.md): state costs 0.74 ms and removes
+    matte flicker, so there is no performance argument for forcing
+    statelessness. The question was only where the state should live.
+
+    It lives here, owned by the runner, keyed by stage name. Not in
+    `StageContext`, because that is shared by every stage and would let one
+    stage reach into another's mutable state -- which is how a stage silently
+    starts depending on being run after another. Each stage receives only its
+    own slice back.
+
+    `new_state()` must return a value that a single frame-0 call can accept;
+    `apply_stateful` returns the new image and the new state. Neither may
+    mutate the state it was given, so a re-run from a saved state is exact.
+    """
+
+    name: str
+
+    def new_state(self) -> Any:
+        ...
+
+    def apply_stateful(
+        self, buf: ImageBuf, state: Any, ctx: StageContext
+    ) -> tuple[ImageBuf, Any]:
+        ...
+
+
 class Pipeline:
     """An ordered list of stages, run against one image.
 
@@ -55,6 +86,9 @@ class Pipeline:
     def __init__(self, stages: list[Stage] | None = None) -> None:
         self.stages: list[Stage] = list(stages or [])
         self.trace: list[dict[str, Any]] = []
+        # Per-stage temporal state, keyed by stage name. Held by the runner so
+        # stages cannot see each other's, and reset by `reset_state`.
+        self.state: dict[str, Any] = {}
 
     def add(self, stage: Stage) -> Pipeline:
         self.stages.append(stage)
@@ -65,9 +99,11 @@ class Pipeline:
         return self
 
     def run(self, buf: ImageBuf, ctx: StageContext | None = None,
-            dump_dir: Path | None = None) -> ImageBuf:
+            dump_dir: Path | None = None, reset: bool = False) -> ImageBuf:
         ctx = ctx or StageContext()
         self.trace = []
+        if reset:
+            self.reset_state()
         current = buf
 
         if dump_dir is not None:
@@ -80,7 +116,7 @@ class Pipeline:
                 continue
             before = current
             started = time.perf_counter()
-            current = stage.apply(before, ctx)
+            current = self._apply_stage(stage, before, ctx)
             elapsed_ms = (time.perf_counter() - started) * 1000.0
             if not isinstance(current, ImageBuf):
                 raise TypeError(
@@ -100,8 +136,40 @@ class Pipeline:
 
         return current
 
+    def _apply_stage(self, stage: Stage, buf: ImageBuf,
+                     ctx: StageContext) -> ImageBuf:
+        """Run one stage, statefully when it declares itself so.
+
+        A stateless stage keeps the original `apply` path, so existing stages
+        and presets are untouched by the state machinery.
+        """
+        if not isinstance(stage, StatefulStage):
+            return stage.apply(buf, ctx)
+
+        state = self.state.get(stage.name)
+        if state is None:
+            state = stage.new_state()
+        out, new_state = stage.apply_stateful(buf, state, ctx)
+        self.state[stage.name] = new_state
+        # Record that this output depended on prior frames, so a sidecar never
+        # implies a frame is reproducible from itself alone.
+        out.meta.setdefault("temporal_state", True)
+        return out
+
+    def reset_state(self) -> None:
+        """Forget all temporal state.
+
+        Must be called between independent runs (a new clip, a new still). The
+        golden-hash test would not catch a leak, so this is the caller's
+        obligation and `run(..., reset=True)` is offered for convenience.
+        """
+        self.state.clear()
+
     def describe(self) -> list[str]:
-        return [f"{i:02d} {s.name}" for i, s in enumerate(self.stages)]
+        return [
+            f"{i:02d} {s.name}{'  [stateful]' if isinstance(s, StatefulStage) else ''}"
+            for i, s in enumerate(self.stages)
+        ]
 
 
 def _enabled(stage: Stage) -> bool:

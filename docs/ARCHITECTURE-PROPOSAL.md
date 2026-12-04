@@ -4,8 +4,9 @@ A design document, not an implementation. It answers the five questions the
 issue asks, each with a number from the benchmarks. Where a number does not
 exist yet, it says so rather than filling the gap with a preference.
 
-Status: **steps 1 and 2 are built** (`photolab.infer.providers`,
-`photolab.infer.session`); the rest is proposal. See
+Status: **steps 1–3 are built** (`photolab.infer.providers`,
+`photolab.infer.session`, `StatefulStage` in `pipeline/base.py`); steps 4–5
+remain proposals. See
 `docs/PROVIDERS.md` and the session notes below.
 
 ---
@@ -110,6 +111,13 @@ being run after another. Keyed state owned by the runner keeps that
 impossible.
 
 Why not a separate video path: see the rejected alternative above.
+
+**Built, with one addition the proposal did not anticipate:** `Pipeline.run`
+takes `reset=False`, because continuation is the correct default for video and
+reset-by-default would make every frame frame-1 and silently disable the
+recurrence. `reset_state()` exists for the boundary between clips, and the
+protocol requires `apply_stateful` to return `(image, state)` so a stage that
+forgets its state fails loudly at once rather than frames later.
 
 **Cost, stated:** the runner gains a branch, and `Pipeline.run` is no longer
 purely functional for stateful stages. The golden-hash test in
