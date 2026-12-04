@@ -199,7 +199,10 @@ face is the one that replaces the subject.
 | model | one crop | peak VRAM |
 |---|---|---|
 | CodeFormer (512²) | **121.1 ms** | +1348 MiB (16.5%) |
-| GFPGAN v1.4 (full 720p image, one face) | 234–573 ms | not separately measured |
+| GFPGAN v1.4 (full 720p image, one face) | 234–573 ms | +988 MiB (measured later) |
+
+GFPGAN's VRAM was measured after this was written: +656 MiB loaded, +988 MiB at
+1080², so it is the leanest of the three restorers and does not need tiling.
 
 GFPGAN's timing includes detection and alignment on the whole frame, so it is
 not directly comparable to CodeFormer's crop-only 121 ms — noted rather than
@@ -352,7 +355,7 @@ clone — the same defect as `basicsr/version.py`. Without it,
 |---|---|---|---|---|---|
 | CodeFormer w=0.0 | **5.4–12.1× over** | **0.504, 0.660, 0.594** | 121 ms/crop | 1348 MiB | fabricates, replaces subject |
 | CodeFormer w=1.0 | still 5–6× over | 0.911, 0.807, 0.816 | 121 ms/crop | 1348 MiB | safer, still inventing |
-| GFPGAN v1.4 | **0.03–1.5× under** | 0.837, 0.803, 0.917 | 234–573 ms/frame | not measured | preserves, barely restores |
+| GFPGAN v1.4 | **0.03–1.5×** (below 1 on 2 of 3) | 0.837, 0.803, 0.917 | 234–573 ms/frame | 988 MiB @1080² | preserves, barely restores |
 | Real-ESRGAN x4plus | 0.05–2.28× | 0.700, 0.790, **0.941** | 1.5–16.9 s | 1994 MiB @720p tiled | middle; best identity |
 
 **No model restores detail that was genuinely recoverable, because in this
