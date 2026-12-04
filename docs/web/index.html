@@ -34,9 +34,8 @@
     overflow: hidden;
   }
   .pair-head {
-    display: flex; flex-wrap: wrap; gap: .5rem 1rem;
-    align-items: baseline; padding: 1rem 1.25rem;
-    border-bottom: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; gap: .35rem .75rem;
+    align-items: baseline;
   }
   .pair-head h2 { margin: 0; font-size: 1.05rem; }
   .tag {
@@ -61,6 +60,7 @@
   /* The info column is a sidebar, not a third picture: it can be as tall as it
      likes without changing the size of the images beside it. */
   .info { padding: 1rem 1.25rem 1.25rem; }
+  .info .pair-head { margin-bottom: .7rem; }
   .info .note { margin: 0 0 1rem; padding: 0; font-size: .85rem; }
   .info h3 {
     margin: 1.1rem 0 .5rem; font-size: .72rem; letter-spacing: .06em;
@@ -89,18 +89,14 @@
 <header>
   <h1>photolab — before / after</h1>
   <p class="sub">
-    Images built from commit <code>4a56c62</code>
+    Images built from commit <code>b83d1f4</code>
     on <code>main</code>
-    (2026-12-04T10:12:11+01:00)
-    · site: one three-column layout, before / after / info
+    (2026-12-04T10:12:43+01:00)
+    · site: move the pair heading into the info column
   </p>
 </header>
 
 <section class="pair">
-  <div class="pair-head">
-    <h2>camera-encode</h2>
-    <span class="tag">recipe: encoding only</span>
-  </div>
   <div class="cols">
     <div class="col">
       <img src="pairs/camera-encode.before.jpg" alt="camera-encode, before" loading="lazy">
@@ -111,16 +107,16 @@
       <span class="cap">after — 4:4:4 q92</span>
     </div>
     <div class="col info">
+      <div class="pair-head">
+        <h2>camera-encode</h2>
+        <span class="tag">recipe: encoding only</span>
+      </div>
       <p class="note">Same pixels, different encoder. Left is quality 70 with 4:2:0 chroma subsampling, as a webcam driver or chat app typically hands you. Right is photolab&#x27;s encoder: quality 92, 4:4:4, colour resolution never halved. Measured +34.6% chroma detail retained, luma unchanged. This pair isolates the encode so the other pairs read as processing rather than encoder artefacts.</p>
     </div>
   </div>
 </section>
 
 <section class="pair">
-  <div class="pair-head">
-    <h2>photo-bokeh</h2>
-    <span class="tag">recipe: portrait (bokeh, strength 24)</span>
-  </div>
   <div class="cols">
     <div class="col">
       <img src="pairs/photo-bokeh.before.jpg" alt="photo-bokeh, before" loading="lazy">
@@ -131,6 +127,10 @@
       <span class="cap">after — depth blur</span>
     </div>
     <div class="col info">
+      <div class="pair-head">
+        <h2>photo-bokeh</h2>
+        <span class="tag">recipe: portrait (bokeh, strength 24)</span>
+      </div>
       <p class="note">Depth-blurred by an inferred map, not a face detector or sensor — this machine has none, and the driver rejects Z16. DepthAnything V2 ViT-S on the RTX 4070 via CUDA in 31 ms; the third panel is what it produced, recorded as monocular-estimated, never measured. RMS change is 0.031, modest, because this source is already soft. Better judged from the depth panel than the blur, until there is a sharper source to work with.</p>
       <h3>Artifact</h3>
       <figure>
@@ -142,10 +142,6 @@
 </section>
 
 <section class="pair">
-  <div class="pair-head">
-    <h2>photo-portrait-tuned</h2>
-    <span class="tag">recipe: portrait-tuned (bokeh, shadowlift, localcontrast, tonemap)</span>
-  </div>
   <div class="cols">
     <div class="col">
       <img src="pairs/photo-portrait-tuned.before.jpg" alt="photo-portrait-tuned, before" loading="lazy">
@@ -156,16 +152,16 @@
       <span class="cap">after — depth blur + tone stack</span>
     </div>
     <div class="col info">
+      <div class="pair-head">
+        <h2>photo-portrait-tuned</h2>
+        <span class="tag">recipe: portrait-tuned (bokeh, shadowlift, localcontrast, tonemap)</span>
+      </div>
       <p class="note">The full stack, in the order that measurably works: depth, then tone. Blurring first means the tone curve sees highlights already spread out, so it clips nothing — 4.47% in the source becomes 0.00%. Toning first leaves blown areas the blur smears wider (1.05%). Depth is inferred, never measured. Detail falls 84% far, 78% mid-far, 46% mid-near, 20% near.</p>
     </div>
   </div>
 </section>
 
 <section class="pair">
-  <div class="pair-head">
-    <h2>photo-tuned</h2>
-    <span class="tag">recipe: tuned (shadowlift, localcontrast, tonemap)</span>
-  </div>
   <div class="cols">
     <div class="col">
       <img src="pairs/photo-tuned.before.jpg" alt="photo-tuned, before" loading="lazy">
@@ -176,16 +172,16 @@
       <span class="cap">after — tone stack</span>
     </div>
     <div class="col info">
+      <div class="pair-head">
+        <h2>photo-tuned</h2>
+        <span class="tag">recipe: tuned (shadowlift, localcontrast, tonemap)</span>
+      </div>
       <p class="note">Lift the shadows, restore the contrast that flattening costs, roll the highlights off with a knee-and-shoulder curve instead of cutting them. Mean luma 0.499 → 0.754, local contrast +6.5%, clipping 4.5% → 0.05% — the blown highlight is recovered, not brightened. All in linear light: multiplying sRGB-encoded values is not an exposure change. Not neutral: this preset assumes the input is underexposed.</p>
     </div>
   </div>
 </section>
 
 <section class="pair">
-  <div class="pair-head">
-    <h2>webcam-portrait</h2>
-    <span class="tag">recipe: portrait-tuned (bokeh, shadowlift, localcontrast, tonemap)</span>
-  </div>
   <div class="cols">
     <div class="col">
       <img src="pairs/webcam-portrait.before.jpg" alt="webcam-portrait, before" loading="lazy">
@@ -196,6 +192,10 @@
       <span class="cap">after — depth blur + tone stack</span>
     </div>
     <div class="col info">
+      <div class="pair-head">
+        <h2>webcam-portrait</h2>
+        <span class="tag">recipe: portrait-tuned (bokeh, shadowlift, localcontrast, tonemap)</span>
+      </div>
       <p class="note">The whole pipeline on a webcam frame. Geometry behaves: detail falls 84% far, 80% mid-far, 60% mid-near, 31% near, and the depth estimate has real structure (std 0.214 vs 0.231 for a phone photo). What limits this pair is the source — seven times softer than a phone frame and dark, so runs merge once softened. Compare the phone pair above for the same blur with detail to spare.</p>
       <h3>Artifact</h3>
       <figure>
@@ -207,10 +207,6 @@
 </section>
 
 <section class="pair">
-  <div class="pair-head">
-    <h2>webcam-tuned</h2>
-    <span class="tag">recipe: tuned (shadowlift, localcontrast, tonemap)</span>
-  </div>
   <div class="cols">
     <div class="col">
       <img src="pairs/webcam-tuned.before.jpg" alt="webcam-tuned, before" loading="lazy">
@@ -221,6 +217,10 @@
       <span class="cap">after — tone stack</span>
     </div>
     <div class="col info">
+      <div class="pair-head">
+        <h2>webcam-tuned</h2>
+        <span class="tag">recipe: tuned (shadowlift, localcontrast, tonemap)</span>
+      </div>
       <p class="note">The honest showcase, on the source it was built for: a real laptop-webcam frame, exposure locked, camera metering for the room. 84.9% of the original sits in the bottom quarter of the range; 0% does afterwards — the histogram moves off black rather than being multiplied up. Luma 0.172 → 0.499 (+190%), local contrast +58%, clipping unchanged. No denoise: high-frequency estimate is 0.0008, almost nothing to remove.</p>
     </div>
   </div>

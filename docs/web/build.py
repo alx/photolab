@@ -134,9 +134,8 @@ def render(pairs: list[dict[str, str]]) -> str:
     overflow: hidden;
   }}
   .pair-head {{
-    display: flex; flex-wrap: wrap; gap: .5rem 1rem;
-    align-items: baseline; padding: 1rem 1.25rem;
-    border-bottom: 1px solid var(--line);
+    display: flex; flex-wrap: wrap; gap: .35rem .75rem;
+    align-items: baseline;
   }}
   .pair-head h2 {{ margin: 0; font-size: 1.05rem; }}
   .tag {{
@@ -161,6 +160,7 @@ def render(pairs: list[dict[str, str]]) -> str:
   /* The info column is a sidebar, not a third picture: it can be as tall as it
      likes without changing the size of the images beside it. */
   .info {{ padding: 1rem 1.25rem 1.25rem; }}
+  .info .pair-head {{ margin-bottom: .7rem; }}
   .info .note {{ margin: 0 0 1rem; padding: 0; font-size: .85rem; }}
   .info h3 {{
     margin: 1.1rem 0 .5rem; font-size: .72rem; letter-spacing: .06em;
@@ -225,12 +225,11 @@ def _render_pair(p: dict[str, str]) -> str:
         <img src="pairs/{html.escape(p['extra'])}" alt="{name}, {html.escape(cap)}" loading="lazy">
         <figcaption>{html.escape(cap)}</figcaption>
       </figure>"""
+    # The title sits in the info column, not above the row: a head bar would
+    # push the two pictures down by its own height and make the three columns
+    # start at different places.
     return f"""
 <section class="pair">
-  <div class="pair-head">
-    <h2>{name}</h2>
-    {tags}
-  </div>
   <div class="cols">
     <div class="col">
       <img src="pairs/{html.escape(p['before'])}" alt="{name}, before" loading="lazy">
@@ -241,6 +240,10 @@ def _render_pair(p: dict[str, str]) -> str:
       <span class="cap">{html.escape(p['after_caption'])}</span>
     </div>
     <div class="col info">
+      <div class="pair-head">
+        <h2>{name}</h2>
+        {tags}
+      </div>
       {note}{artifact}
     </div>
   </div>
