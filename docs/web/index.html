@@ -89,10 +89,10 @@
 <header>
   <h1>photolab — before / after</h1>
   <p class="sub">
-    Images built from commit <code>516e813</code>
+    Images built from commit <code>bf440c1</code>
     on <code>main</code>
-    (2026-12-04T11:18:12+01:00)
-    · pipeline: StatefulStage, with state owned by the runner (architecture step 3)
+    (2026-12-04T11:18:20+01:00)
+    · site: refresh build stamp
   </p>
 </header>
 
@@ -112,6 +112,46 @@
         <span class="tag">recipe: encoding only</span>
       </div>
       <p class="note">Same pixels, different encoder. Left is quality 70 with 4:2:0 chroma subsampling, as a webcam driver or chat app typically hands you. Right is photolab&#x27;s encoder: quality 92, 4:4:4, colour resolution never halved. Measured +34.6% chroma detail retained, luma unchanged. This pair isolates the encode so the other pairs read as processing rather than encoder artefacts.</p>
+    </div>
+  </div>
+</section>
+
+<section class="pair">
+  <div class="cols">
+    <div class="col">
+      <img src="pairs/ladder-compound.before.jpg" alt="ladder-compound, before" loading="lazy">
+      <span class="cap">before — blur, downscale and jpeg</span>
+    </div>
+    <div class="col">
+      <img src="pairs/ladder-compound.after.jpg" alt="ladder-compound, after" loading="lazy">
+      <span class="cap">after — CodeFormer, fidelity 0.7</span>
+    </div>
+    <div class="col info">
+      <div class="pair-head">
+        <h2>ladder-compound</h2>
+        <span class="tag">recipe: degrade ladder: compound (sigma 1.2, x0.5, jpeg q50) -&gt; CodeFormer w=0.7</span>
+      </div>
+      <p class="note">The hardest rung: blurred, halved and recompressed. Sharpness 0.00025 to 0.00062 and identity 0.830. The recovery is smaller than the pure-blur case because jpeg has removed detail that no amount of deblurring addresses, and the halving destroyed resolution outright.</p>
+    </div>
+  </div>
+</section>
+
+<section class="pair">
+  <div class="cols">
+    <div class="col">
+      <img src="pairs/ladder-severe.before.jpg" alt="ladder-severe, before" loading="lazy">
+      <span class="cap">before — blurred to sigma 2.5</span>
+    </div>
+    <div class="col">
+      <img src="pairs/ladder-severe.after.jpg" alt="ladder-severe, after" loading="lazy">
+      <span class="cap">after — CodeFormer, fidelity 0.7</span>
+    </div>
+    <div class="col info">
+      <div class="pair-head">
+        <h2>ladder-severe</h2>
+        <span class="tag">recipe: degrade ladder: severe (sigma 2.5) -&gt; CodeFormer w=0.7</span>
+      </div>
+      <p class="note">Sharpness recovers 0.00003 to 0.00047, a 15.7x gain, and identity holds at 0.814 against the clean frame. Local contrast barely moves, so the repair is confined to the face. This is restoration of a degradation we applied ourselves, which is the only case where the original is known.</p>
     </div>
   </div>
 </section>
