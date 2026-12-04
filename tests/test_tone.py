@@ -249,3 +249,53 @@ def test_a_gain_cannot_reach_the_stacks_brightness_without_destroying_highlights
     assert gain.p99 >= 0.999, "the gain should be out of headroom here"
     assert tuned.p99 < 0.99, "the stack should keep the highlights below white"
     assert tuned.local_contrast > gain.local_contrast
+
+
+# -- composing with depth --------------------------------------------------
+
+@pytest.mark.parametrize("preset", ["portrait-tuned"])
+def test_composite_preset_exists_and_orders_depth_before_tone(preset):
+    """`bokeh` must run before the tone stages, and that is a measured
+    preference, not a style choice.
+
+    Blurring first lets the tone curve see highlights that the blur has already
+    spread out, so its shoulder rolls them off: clipping went 0.0447 -> 0.0000
+    in that order against 0.0105 the other way round. Toning first also
+    sharpens detail that the blur immediately removes.
+    """
+    from photolab.config import load_preset
+
+    names = [s.name for s in load_preset(preset).to_pipeline().stages]
+    assert names[0] == "bokeh", names
+    assert "tonemap" in names
+    assert names.index("bokeh") < names.index("tonemap")
+
+
+@pytest.mark.skipif(not (CORPUS / "mid.png").is_file(), reason="corpus not captured")
+def test_composite_preset_blurs_far_and_tonemaps_without_clipping():
+    """End to end with a synthetic depth map, so the test needs no model."""
+    import cv2
+
+    from photolab.capture.file import FileBackend
+    from photolab.config import load_preset
+    from photolab.depth import SyntheticDepthEstimator
+    from photolab.pipeline.base import StageContext
+
+    buf = FileBackend([str(CORPUS / "mid.png")]).grab()
+    ctx = StageContext(extras={"depth_estimator": SyntheticDepthEstimator()})
+    out = load_preset("portrait-tuned").to_pipeline().run(buf, ctx)
+
+    before, after = measure(buf), measure(out)
+    assert after.mean_luma > before.mean_luma * 1.5, "the tone half did not run"
+    assert after.clipped <= before.clipped + 1e-4, "composing must not clip more"
+
+    # The blur must actually remove detail, or `bokeh` silently did nothing and
+    # the preset is a tone stack with a misleading name.
+    #
+    # Measured on the bokeh stage alone: the full stack cannot show this,
+    # because `localcontrast` runs afterwards and puts high-frequency detail
+    # back (total mean |laplacian| rose 0.0046 -> 0.0069 even though the blur
+    # worked). Assert on the stage, not the composite.
+    lap = lambda a: float(np.abs(cv2.Laplacian(a.mean(axis=2), cv2.CV_32F)).mean())
+    blurred = load_preset("portrait-tuned").to_pipeline().stages[0].apply(buf, ctx)
+    assert lap(blurred.data) < lap(buf.data), "no blur was applied"

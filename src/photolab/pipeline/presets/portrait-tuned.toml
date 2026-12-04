@@ -1,0 +1,46 @@
+[recipe]
+name = "portrait-tuned"
+
+# Depth first, tone second.
+#
+# Order is measured, not preferred. On the reference frame (1920x1080 photo,
+# DepthAnything V2 Small via CUDA):
+#
+#   stack            luma    local  sharp   clipped
+#   source          0.4985  0.0658 0.00102  0.0447
+#   tone only       0.7539  0.0700 0.00144  0.0005
+#   bokeh only      0.4983  0.0594 0.00025  0.0124
+#   tone -> bokeh   0.7537  0.0626 0.00031  0.0105
+#   bokeh -> tone   0.7535  0.0639 0.00041  0.0000
+#
+# Blurring before the tone curve clips *nothing*: the curve sees highlights
+# that the blur has already spread out, so its shoulder has room to roll them
+# off. Toning first leaves small blown areas that the blur then smears into
+# larger ones (0.0105). Toning last also keeps more local contrast, because
+# `localcontrast` runs on the softened image instead of sharpening detail that
+# the blur immediately removes.
+
+[[stages]]
+name = "bokeh"
+strength = 14.0
+focus = 0.75
+falloff = 2.0
+matte_radius = 24
+
+[[stages]]
+name = "shadowlift"
+amount = 0.5
+pivot = 0.5
+
+[[stages]]
+name = "localcontrast"
+clip = 2.0
+tiles = 8
+amount = 0.5
+
+[[stages]]
+name = "tonemap"
+black = 0.0
+white = 0.35
+strength = 1.0
+luma_only = true

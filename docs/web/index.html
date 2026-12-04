@@ -69,10 +69,10 @@
 <header>
   <h1>photolab — before / after</h1>
   <p class="sub">
-    Images built from commit <code>a9d4947</code>
+    Images built from commit <code>66515e3</code>
     on <code>main</code>
-    (2026-12-04T10:04:25+01:00)
-    · site: refresh build stamp
+    (2026-12-04T10:06:37+01:00)
+    · portrait-tuned: compose the depth blur with the tone stack
   </p>
 </header>
 
@@ -112,6 +112,24 @@
     <div class="col">
       <img src="pairs/photo-bokeh-depth-map.jpg" alt="photo-bokeh, depth (inferred)" loading="lazy">
       <span class="cap">depth (inferred)</span>
+    </div>
+  </div>
+</section>
+
+<section class="pair">
+  <div class="pair-head">
+    <h2>photo-portrait-tuned</h2>
+    <span class="tag">recipe: portrait-tuned (bokeh, shadowlift, localcontrast, tonemap)</span>
+  </div>
+  <p class="note">The full stack on one frame, in the order that measurably works: depth, then tone. Blurring first means the tone curve sees highlights the blur has already spread out, so it clips nothing at all — 4.47% clipping in the source becomes 0.00%, with 0.05% of the output at pure white against 2.09% in the original. Toning first instead leaves small blown areas that the blur then smears into larger ones (1.05% clipping), and it sharpens detail the blur immediately throws away. Depth is inferred, never measured: DepthAnything V2 ViT-S on the RTX 4070 via CUDA, and the sidecar records it as monocular-estimated. The geometry holds up where it was checked — mean local detail falls 84% in the far quartile, 78% in mid-far, 46% mid-near, and only 20% in the near quartile, which is the ordering a depth-of-field effect should produce. This source is still soft to begin with, so the blur has less to remove than it would on a sharp capture, and the effect reads better in the far field than up close.</p>
+  <div class="cols">
+    <div class="col">
+      <img src="pairs/photo-portrait-tuned.before.jpg" alt="photo-portrait-tuned, before" loading="lazy">
+      <span class="cap">before — as captured</span>
+    </div>
+    <div class="col">
+      <img src="pairs/photo-portrait-tuned.after.jpg" alt="photo-portrait-tuned, after" loading="lazy">
+      <span class="cap">after — depth blur + tone stack</span>
     </div>
   </div>
 </section>
