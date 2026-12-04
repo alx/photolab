@@ -169,7 +169,7 @@ def render(pairs: list[dict[str, str]]) -> str:
 <header>
   <h1>photolab — before / after</h1>
   <p class="sub">
-    Built from commit <code>{html.escape(commit)}</code>
+    Images built from commit <code>{html.escape(commit)}</code>
     on <code>{html.escape(branch)}</code>
     {f"({html.escape(when)})" if when else ""}
     · {html.escape(subject) if subject else "no commit message"}
@@ -179,6 +179,9 @@ def render(pairs: list[dict[str, str]]) -> str:
 <footer>
   Regenerated automatically on each commit by <code>.githooks/post-commit</code>.
   Pairs live in <code>docs/web/pairs/</code>; run <code>make site</code> to rebuild by hand.
+  The commit named above is the one the images were built from: the page is
+  refreshed in the working tree after a commit lands, so it is picked up by the
+  next one rather than describing itself.
 </footer>
 </body>
 </html>
