@@ -91,9 +91,15 @@ def collect_pairs() -> list[dict[str, str]]:
 
 
 def render(pairs: list[dict[str, str]]) -> str:
-    commit = git("rev-parse", "--short", "HEAD")
-    when = git("log", "-1", "--format=%cI")
-    subject = git("log", "-1", "--format=%s")
+    # Stamp the commit the *images* came from, not HEAD. HEAD advances after
+    # every commit, so stamping it makes each commit rewrite the page and leave
+    # a dirty tree behind -- an endless chain of "refresh build stamp" commits.
+    # The last commit that touched pairs/ only changes when the inputs change,
+    # so the stamp is stable and the regenerated page is byte-identical.
+    source = str(PAIRS.relative_to(HERE))  # git() runs with cwd=HERE
+    commit = git("log", "-1", "--format=%h", "--", source) or git("rev-parse", "--short", "HEAD")
+    when = git("log", "-1", "--format=%cI", "--", source)
+    subject = git("log", "-1", "--format=%s", "--", source)
     branch = git("rev-parse", "--abbrev-ref", "HEAD")
 
     rows = "\n".join(_render_pair(p) for p in pairs) or _empty_state()
@@ -190,9 +196,9 @@ def render(pairs: list[dict[str, str]]) -> str:
   <h1>photolab — before / after</h1>
   <p class="sub">
     Images built from commit <code>{html.escape(commit)}</code>
-    on <code>{html.escape(branch)}</code>
+    {f"on <code>{html.escape(branch)}</code>" if branch else ""}
     {f"({html.escape(when)})" if when else ""}
-    · {html.escape(subject) if subject else "no commit message"}
+    · {html.escape(subject) if subject else "unknown"}
   </p>
   <p class="sub">
     Real photographs through severe blur and restoration:
@@ -203,9 +209,9 @@ def render(pairs: list[dict[str, str]]) -> str:
 <footer>
   Regenerated automatically on each commit by <code>.githooks/post-commit</code>.
   Pairs live in <code>docs/web/pairs/</code>; run <code>make site</code> to rebuild by hand.
-  The commit named above is the one the images were built from: the page is
-  refreshed in the working tree after a commit lands, so it is picked up by the
-  next one rather than describing itself.
+  The commit named above is the last one that changed <code>docs/web/pairs/</code>,
+  i.e. the revision the images were built from. It does not advance with the
+  repository HEAD, so rebuilding an unchanged page produces no diff.
 </footer>
 </body>
 </html>

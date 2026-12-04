@@ -89,10 +89,10 @@
 <header>
   <h1>photolab — before / after</h1>
   <p class="sub">
-    Images built from commit <code>1c4d80f</code>
+    Images built from commit <code>cde78ad</code>
     on <code>main</code>
-    (2026-12-04T11:54:28+01:00)
-    · site: refresh build stamp
+    (2026-12-04T11:25:34+01:00)
+    · fix: CodeFormer measurements had a BGR/RGB swap; identity verdict retracted
   </p>
   <p class="sub">
     Real photographs through severe blur and restoration:
@@ -272,9 +272,9 @@
 <footer>
   Regenerated automatically on each commit by <code>.githooks/post-commit</code>.
   Pairs live in <code>docs/web/pairs/</code>; run <code>make site</code> to rebuild by hand.
-  The commit named above is the one the images were built from: the page is
-  refreshed in the working tree after a commit lands, so it is picked up by the
-  next one rather than describing itself.
+  The commit named above is the last one that changed <code>docs/web/pairs/</code>,
+  i.e. the revision the images were built from. It does not advance with the
+  repository HEAD, so rebuilding an unchanged page produces no diff.
 </footer>
 </body>
 </html>
