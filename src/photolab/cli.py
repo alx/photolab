@@ -26,6 +26,12 @@ from photolab.config import (
     neutral_recipe,
 )
 from photolab.io.write import DEFAULT_SUFFIX, write
+from photolab.metrics import (
+    compare,
+    dumps,
+    report,
+)
+from photolab.metrics import measure as measure_buf
 from photolab.pipeline.base import (
     Pipeline,
     StageContext,
@@ -90,6 +96,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     _add_capture(sub)
     _add_process(sub)
+    _add_measure(sub)
+    _add_corpus(sub)
     _add_list_stages(sub)
     _add_presets(sub)
     return p
@@ -145,6 +153,34 @@ def _add_process(sub: argparse._SubParsersAction) -> None:
                    help="print the effective recipe and the files that would be written")
     _add_depth_options(p)
     p.set_defaults(func=cmd_process)
+
+
+def _add_measure(sub: argparse._SubParsersAction) -> None:
+    p = sub.add_parser(
+        "measure",
+        help="print objective metrics for images (and optionally compare a pair)",
+    )
+    p.add_argument("inputs", nargs="*", help="image files or directories")
+    p.add_argument("--compare", nargs=2, metavar=("BEFORE", "AFTER"), default=None,
+                   help="report the relative change between two images")
+    p.add_argument("--json", action="store_true", help="emit JSON instead of a table")
+    p.set_defaults(func=cmd_measure)
+
+
+def _add_corpus(sub: argparse._SubParsersAction) -> None:
+    p = sub.add_parser(
+        "corpus",
+        help="capture a regression corpus from the webcam (one PNG per shot)",
+    )
+    p.add_argument("outdir", nargs="?", default="tests/fixtures/corpus",
+                   help="directory to write into (default tests/fixtures/corpus)")
+    p.add_argument("--device", default="/dev/video0", help="V4L2 device")
+    p.add_argument("--size", default="1920x1080", help="WxH to request")
+    p.add_argument("--settle", type=float, default=0.6,
+                   help="seconds to discard frames before each shot, to let exposure settle")
+    p.add_argument("--shots", default="neutral",
+                   help="comma-separated shot names; hold still during each")
+    p.set_defaults(func=cmd_corpus)
 
 
 def _add_list_stages(sub: argparse._SubParsersAction) -> None:
@@ -249,6 +285,111 @@ def cmd_process(args: argparse.Namespace) -> int:
     if failures:
         log.error("%d of %d file(s) failed", failures, len(paths))
         return 1
+    return 0
+
+
+def cmd_measure(args: argparse.Namespace) -> int:
+    """Print metrics. This is the tool that replaces "looks better to me"."""
+    max_width = 46
+    if args.compare:
+        before_path, after_path = args.compare
+        for p in (before_path, after_path):
+            if not Path(p).is_file():
+                raise FileNotFoundError(f"image not found: {p}")
+        before = measure_buf(FileBackend([before_path]).grab())
+        after = measure_buf(FileBackend([after_path]).grab())
+        if args.json:
+            import json as _json
+
+            print(_json.dumps({
+                "before": {"path": before_path, **before.to_dict()},
+                "after": {"path": after_path, **after.to_dict()},
+                "delta": compare(before, after),
+            }, indent=2))
+            return 0
+
+        print(f"{'metric':<16} {'before':>10} {'after':>10} {'change':>10}")
+        for key in ("mean_luma", "contrast", "local_contrast", "sharpness",
+                    "hf_noise", "chroma", "subject_delta", "clipped"):
+            b = getattr(before, key)
+            a = getattr(after, key)
+            change = "" if abs(b) < 1e-9 else f"{(a - b) / b * 100:+.1f}%"
+            print(f"{key:<16} {b:>10.4f} {a:>10.4f} {change:>10}")
+        return 0
+
+    if not args.inputs:
+        raise ValueError("give some images to measure, or use --compare BEFORE AFTER")
+    paths = expand_inputs(args.inputs)
+    if not paths:
+        raise FileNotFoundError(f"no input images found in {args.inputs}")
+    rows = report([str(p) for p in paths])
+
+    if args.json:
+        print(dumps(rows))
+        return 0
+
+    header = f"{'file':<{max_width}} {'luma':>6} {'subj':>7} {'contr':>7} {'local':>7} {'noise':>8} {'clip':>6}"
+    print(header)
+    print("-" * len(header))
+    for row in rows:
+        name = Path(row["path"]).name
+        print(
+            f"{name[:max_width]:<{max_width}} {row['mean_luma']:>6.3f} "
+            f"{row['subject_delta']:>+7.3f} {row['contrast']:>7.3f} "
+            f"{row['local_contrast']:>7.3f} {row['hf_noise']:>8.4f} {row['clipped']:>6.3f}"
+        )
+    return 0
+
+
+def cmd_corpus(args: argparse.Namespace) -> int:
+    """Capture named shots, discarding frames first so exposure settles.
+
+    Frames arriving while the sensor is still adjusting are the main reason a
+    "baseline" is not reproducible, so every shot throws away `--settle`
+    seconds of them before grabbing.
+    """
+    outdir = Path(args.outdir)
+    outdir.mkdir(parents=True, exist_ok=True)
+    size = _parse_size(args.size)
+    shots = [s.strip() for s in args.shots.split(",") if s.strip()]
+    if not shots:
+        raise ValueError("--shots must name at least one shot")
+
+    backend = V4L2Backend(device=args.device, size=size, fmt=DEFAULT_FORMAT)
+    written = []
+    try:
+        # One throwaway frame: the first read after open is often mis-exposed.
+        backend.grab()
+        for name in shots:
+            log.info("shot %r — hold still", name)
+            deadline = time.perf_counter() + args.settle
+            while time.perf_counter() < deadline:
+                backend.grab()
+            raw = backend.grab()
+            path = write(raw, outdir / f"{name}.png")
+            written.append(path)
+            log.info("wrote %s", path)
+    finally:
+        backend.close()
+
+    # Report immediately: a corpus whose shots are indistinguishable (a light
+    # that never changed) is worse than no corpus, because it looks like
+    # coverage. Say so here rather than discovering it months later.
+    print(f"{'shot':<18} {'mean':>6} {'contr':>7} {'local':>7} {'noise':>8} {'sharp':>9}")
+    for path in written:
+        m = measure_buf(FileBackend([path]).grab())
+        print(f"{path.stem:<18} {m.mean_luma:>6.3f} {m.contrast:>7.3f} "
+              f"{m.local_contrast:>7.3f} {m.hf_noise:>8.4f} {m.sharpness:>9.5f}")
+
+    if len(written) > 1:
+        ms = [measure_buf(FileBackend([p]).grab()) for p in written]
+        spread = max(m.mean_luma for m in ms) - min(m.mean_luma for m in ms)
+        if spread < 0.02:
+            log.warning(
+                "all shots have nearly identical brightness (spread %.3f); "
+                "the intended difference between them probably did not happen",
+                spread,
+            )
     return 0
 
 

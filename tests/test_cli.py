@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import shutil
+from pathlib import Path
 
 import pytest
 
@@ -209,3 +211,53 @@ def test_every_shipped_preset_is_valid(capsys):
     """A preset that cannot construct its stages is a broken promise."""
     assert main(["presets", "--dry-run"]) == 0
     assert "portrait" in capsys.readouterr().out
+
+
+# -- measure / corpus -------------------------------------------------------
+
+CORPUS = Path(__file__).parent / "fixtures" / "corpus"
+
+
+def test_measure_prints_a_table_for_a_real_frame(capsys):
+    shot = CORPUS / "mid.png"
+    if not shot.is_file():
+        pytest.skip("corpus not captured")
+    assert main(["measure", str(shot)]) == 0
+    out = capsys.readouterr().out
+    assert "mid.png" in out
+    assert "luma" in out and "noise" in out
+
+
+def test_measure_json_is_machine_readable(capsys):
+    shot = CORPUS / "mid.png"
+    if not shot.is_file():
+        pytest.skip("corpus not captured")
+    assert main(["measure", str(shot), "--json"]) == 0
+    rows = json.loads(capsys.readouterr().out)
+    assert rows[0]["hf_noise"] > 0.0  # a real frame is never perfectly clean
+    assert rows[0]["width"] == 1920
+
+
+def test_measure_compare_reports_direction(tmp_path, capsys):
+    shot = CORPUS / "mid.png"
+    if not shot.is_file():
+        pytest.skip("corpus not captured")
+    # Work in tmp_path: a test must never leave artefacts in the committed corpus.
+    src = tmp_path / "shot.png"
+    shutil.copyfile(shot, src)
+    brighter = tmp_path / "brighter.png"
+
+    assert main(["process", str(src), "-o", str(brighter), "--preset", "brighter"]) == 0
+    assert main(["measure", "--compare", str(src), str(brighter)]) == 0
+    out = capsys.readouterr().out
+    assert "mean_luma" in out
+    assert "+" in out  # brighter really did go up
+
+
+def test_measure_without_inputs_explains_itself(capsys):
+    assert main(["measure"]) == 1
+    assert "give some images" in capsys.readouterr().err
+
+
+def test_measure_missing_file_is_a_clear_error(tmp_path, capsys):
+    assert main(["measure", str(tmp_path / "nope.png")]) == 1

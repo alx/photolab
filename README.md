@@ -95,7 +95,7 @@ compression.
 ## Testing
 
 ```bash
-.venv/bin/python -m pytest              # 129 tests, no camera needed
+.venv/bin/python -m pytest              # 147 tests, no camera needed
 .venv/bin/python -m pytest -m camera    # real hardware (3 tests)
 .venv/bin/ruff check src tests
 ```
@@ -108,6 +108,33 @@ One camera test asserts the frame is not flat. A perfectly uniform image means
 the **hardware privacy shutter** is closed on this laptop — slide it open. That
 test exists because a shuttered camera silently produces black frames that look
 like a software bug.
+
+## Measuring instead of eyeballing
+
+Tuning by eye means tuning to the last photo you happened to look at. Two
+commands exist so a change can be argued with numbers.
+
+```bash
+# objective metrics over a set of frames
+photolab measure tests/fixtures/corpus/
+
+# what a preset actually did to one image, and what it cost
+photolab measure --compare before.png after.png
+photolab measure --compare before.png after.png --json
+
+# capture a fresh regression corpus
+photolab corpus tests/fixtures/corpus --shots frontal --settle 2.0
+```
+
+The metrics are exposure (mean, p01/p99, clipped fraction), contrast, local
+contrast, sharpness, estimated sensor noise and `subject_delta` — how much
+darker the centre of the frame is than the frame average. That last one exists
+because the webcam here meters for the room, so a person sitting in front of it
+comes out consistently dark.
+
+`tests/fixtures/corpus/` holds real frames and
+[explains how they were made](tests/fixtures/corpus/README.md), including why
+auto-exposure has to be locked to capture meaningfully different shots.
 
 ## Recipes
 

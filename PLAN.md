@@ -361,3 +361,34 @@ Settle §12 questions 1-3, then write M1 only: `pyproject.toml`, `imagebuf.py`,
 `capture/v4l2.py`, `capture/file.py`, `io/write.py`, `pipeline/base.py` with a
 passthrough stage, and the capture CLI. Goal is a real JPEG out of the real
 camera on the first session.
+
+## 15. Measured facts about this camera (2026-12)
+
+Recorded so later decisions start from measurement, not assumption. The corpus
+behind them is `tests/fixtures/corpus/`; `photolab measure` reproduces the
+numbers.
+
+| Fact | Value | Consequence |
+|---|---|---|
+| Auto-exposure and auto-WB are on by default | `CAP_PROP_AUTO_EXPOSURE` = 3 | Changing the room lighting does not change the frame; the camera compensates. Lock manual exposure before capturing anything meant to differ. |
+| Brightness ceiling in this room | mean 0.21 at exposure 2000 | A well-exposed frame of a person is not reachable here. The tone stack must lift shadows, not multiply. |
+| Subject is darker than the frame | `subject_delta` -0.02 to -0.03 | The camera meters for the room. Any preset that brightens globally makes this worse before it makes it better. |
+| High-frequency noise | `hf_noise` ~0.001 | MJPEG plus a fixed-focus lens already removed the detail denoise targets. NLM at 570 ms would be spending heavily on very little. |
+| Sharpness | < 0.001 | Effectively defocused. Depth-of-field and sharpen have almost nothing to work with. |
+| Frame-to-frame variation | 0.015-0.063 mean abs diff | Scene motion (a person), not sensor noise. **Burst median cannot work**: median-of-9 reduced noise 7%, because stacking averages content instead of cancelling noise. |
+| OpenCV CUDA | `getCudaEnabledDeviceCount()` = 0 | Every OpenCV-based stage is CPU-bound regardless of the 4070. GPU only pays where the work goes through ONNX. |
+
+Consequences for the roadmap, in order of evidence:
+
+1. **The gap is tone, not denoise or bokeh.** M3 is the right next milestone, and
+   the corpus now exists to tune it against.
+2. **`expose` is doing harm as written.** On a real frame it lifts the subject
+   (+29% luma, `subject_delta` goes negative to positive) but clips 675% more
+   (1.7% -> 12.9%) and amplifies noise 81%. A shadow-lifting tone curve is the
+   fix, not a gain multiplier.
+3. **GPU work should go through ONNX**, where the measured win is 21x (depth:
+   31 ms vs 650 ms). Learned denoise via ONNX is the plausible candidate, but
+   fact 4 says there is little noise to remove on this source.
+4. **M4 should be re-scoped or dropped** for this camera. A burst cannot beat a
+   single frame when the variation is the subject moving. It could still work
+   for HDR from a *static* scene with locked exposure.
