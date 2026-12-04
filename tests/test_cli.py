@@ -279,3 +279,58 @@ def test_bench_refuses_a_missing_model(tmp_path):
     # main() turns file errors into exit code 1 and a logged message, rather
     # than a traceback; that is the convention every other command follows.
     assert main(["bench", str(shot), "--depth-model", str(tmp_path / "nope.onnx")]) == 1
+
+
+# -- degrade ----------------------------------------------------------------
+
+def test_degrade_writes_a_ladder(tmp_path, capsys):
+    shot = CORPUS / "mid.png"
+    if not shot.is_file():
+        pytest.skip("corpus not captured")
+    assert main(["degrade", str(shot), "--outdir", str(tmp_path),
+                 "--levels", "mild,severe"]) == 0
+    assert (tmp_path / "clean.png").is_file()
+    assert (tmp_path / "mild.png").is_file()
+    assert (tmp_path / "severe.png").is_file()
+    assert not (tmp_path / "jpeg.png").exists(), "--levels must filter"
+    out = capsys.readouterr().out
+    assert "sharpness" in out
+
+
+def test_degrade_rejects_an_unknown_level(tmp_path):
+    shot = CORPUS / "mid.png"
+    if not shot.is_file():
+        pytest.skip("corpus not captured")
+    assert main(["degrade", str(shot), "--outdir", str(tmp_path),
+                 "--levels", "nonsense"]) == 1
+
+
+def test_degrade_refuses_a_missing_reference(tmp_path):
+    assert main(["degrade", str(tmp_path / "nope.png"), "--outdir", str(tmp_path)]) == 1
+
+
+def test_degrade_warns_when_the_reference_is_already_soft(tmp_path, caplog):
+    """The check that catches a bad reference: if the most damaged rung is not
+    softer than the clean file, the input was soft to begin with and every
+    restorer would score identically."""
+    import logging
+
+    shot = CORPUS / "mid.png"
+    if not shot.is_file():
+        pytest.skip("corpus not captured")
+    with caplog.at_level(logging.WARNING, logger="photolab"):
+        assert main(["degrade", str(shot), "--outdir", str(tmp_path),
+                     "--levels", "mild"]) == 0
+
+    # The check is conditional by design: it fires only when the last level is
+    # not softer than the reference. Assert the relationship it guards, not
+    # that a warning always appears.
+    from photolab.capture.file import FileBackend
+    from photolab.metrics import measure as measure_buf
+
+    clean = measure_buf(FileBackend([str(tmp_path / "clean.png")]).grab()).sharpness
+    mild = measure_buf(FileBackend([str(tmp_path / "mild.png")]).grab()).sharpness
+    warned = "not measurably softer" in caplog.text
+    assert warned == (mild >= clean), (
+        f"warning fired={warned} but clean={clean} mild={mild}"
+    )

@@ -100,6 +100,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_corpus(sub)
     _add_list_stages(sub)
     _add_bench(sub)
+    _add_degrade(sub)
     _add_presets(sub)
     return p
 
@@ -205,6 +206,19 @@ def _add_bench(sub: argparse._SubParsersAction) -> None:
     p.add_argument("--json", default=None, metavar="PATH",
                    help="also write the raw result as JSON to PATH")
     p.set_defaults(func=cmd_bench)
+
+
+def _add_degrade(sub: argparse._SubParsersAction) -> None:
+    p = sub.add_parser(
+        "degrade",
+        help="build a known-answer degradation ladder from one sharp reference",
+    )
+    p.add_argument("reference", help="a genuinely sharp image")
+    p.add_argument("--outdir", default="tests/fixtures/sharp",
+                   help="where to write clean.png and the rungs")
+    p.add_argument("--levels", default=None,
+                   help="comma-separated level names to keep (default: all)")
+    p.set_defaults(func=cmd_degrade)
 
 
 def _add_presets(sub: argparse._SubParsersAction) -> None:
@@ -441,6 +455,49 @@ def cmd_presets(args: argparse.Namespace) -> int:
         except Exception as exc:  # noqa: BLE001 - a broken preset must not hide the others
             detail = f"INVALID: {exc}"
         print(f"{name:20s} {detail}")
+    return 0
+
+
+def cmd_degrade(args: argparse.Namespace) -> int:
+    """Write a clean reference and its damaged copies for restorer benchmarks."""
+    from photolab.degrade import LADDER, build_ladder
+    from photolab.metrics import measure as measure_buf
+
+    ref = Path(args.reference)
+    if not ref.is_file():
+        raise FileNotFoundError(f"reference not found: {ref}")
+
+    levels = LADDER
+    if args.levels:
+        wanted = {s.strip() for s in args.levels.split(",") if s.strip()}
+        levels = tuple(lv for lv in LADDER if lv.name in wanted)
+        missing = wanted - {lv.name for lv in LADDER}
+        if missing:
+            raise ValueError(
+                f"unknown level(s): {', '.join(sorted(missing))}; "
+                f"choose from {', '.join(lv.name for lv in LADDER)}"
+            )
+
+    buf = FileBackend([args.reference]).grab()
+    written = build_ladder(buf, Path(args.outdir), levels=levels)
+
+    print(f"{'sample':<18} {'sharpness':>10} {'detail':<40}")
+    for name, path in written.items():
+        m = measure_buf(FileBackend([path]).grab())
+        detail = "reference" if name == "clean" else path.stem
+        print(f"{path.stem:<18} {m.sharpness:>10.5f} {detail:<40}")
+
+    # A ladder whose top rung is not sharper than its bottom rung is not a
+    # ladder, and would silently make every restorer look identical.
+    clean_sharp = measure_buf(FileBackend([written["clean"]]).grab()).sharpness
+    if levels:
+        worst = measure_buf(FileBackend([written[levels[-1].name]]).grab()).sharpness
+        if worst >= clean_sharp:
+            log.warning(
+                "the most degraded level is not measurably softer than the "
+                "reference (%.5f vs %.5f); the reference may already be soft",
+                worst, clean_sharp,
+            )
     return 0
 
 

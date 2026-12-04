@@ -38,6 +38,9 @@ photolab capture --preset portrait-tuned -o shot.jpg  # depth blur + tone
 
 # measure a model: latency percentiles, VRAM, determinism, real provider
 photolab bench shot.jpg --depth-model ~/models/depth_anything_v2_small_fp16.onnx
+
+# build a known-answer degradation ladder from a sharp reference
+photolab degrade sharp.png --outdir tests/fixtures/sharp
 photolab capture --recipe my-recipe.toml -o shot.jpg
 
 # re-process existing files (single file or a whole directory)
@@ -100,7 +103,7 @@ compression.
 ## Testing
 
 ```bash
-.venv/bin/python -m pytest              # 231 tests, no camera needed
+.venv/bin/python -m pytest              # 235 tests, no camera needed
 .venv/bin/python -m pytest -m camera    # real hardware (3 tests)
 .venv/bin/ruff check src tests
 ```
