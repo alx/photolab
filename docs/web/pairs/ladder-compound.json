@@ -2,5 +2,5 @@
   "recipe": "degrade ladder: compound (sigma 1.2, x0.5, jpeg q50) -> CodeFormer w=0.7",
   "before_caption": "before — blur, downscale and jpeg",
   "after_caption": "after — CodeFormer, fidelity 0.7",
-  "note": "The hardest rung: blurred, halved and recompressed. Sharpness 0.00025 to 0.00062 and identity 0.830. The recovery is smaller than the pure-blur case because jpeg has removed detail that no amount of deblurring addresses, and the halving destroyed resolution outright."
+  "note": "The hardest rung: blurred, halved and recompressed. Sharpness 0.00025 to 0.00068 and identity 0.929. The recovery is smaller than the pure-blur case because jpeg removed detail that deblurring cannot address, and halving destroyed resolution outright."
 }

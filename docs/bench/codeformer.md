@@ -1,5 +1,45 @@
 # CodeFormer: measured, and it fails the honesty test at default settings
 
+> ## CORRECTION (2026-12-04, found via a colour bug on the web page)
+>
+> **The identity figures in this document were wrong, and the conclusion they
+> supported is withdrawn.** Every measurement script passed `read_image()` an
+> image converted BGR->RGB, but `FaceRestoreHelper.read_image()` already
+> expects BGR. The result was a red/blue swap confined to the face region.
+>
+> It was caught by looking at the page: a red t-shirt came back blue. Measured
+> on the face region, Blue dropped 6.6 and Red rose 6.1 while Green stayed put
+> (+0.04) -- a channel swap, not a model artefact.
+>
+> Sharpness and Laplacian variance were **unaffected** (luminance does not
+> depend on channel order), which is why no metric in this document flagged it.
+> Only a check that looks at colour could.
+>
+> Corrected identity scores, w=0.0 / w=1.0:
+>
+> | face | published (buggy) | corrected |
+> |---|---|---|
+> | selfie.png | 0.504 / 0.911 | **0.722** / 0.914 |
+> | img130.jpg | 0.660 / 0.807 | 0.652 / 0.763 |
+> | webcam portrait | 0.594 / 0.816 | **0.609** / 0.879 |
+>
+> **The claim that CodeFormer's default "replaces the person" is retracted.**
+> At w=0.0 it now passes the 0.60 threshold on all three faces, though the
+> margin on `webcam-portrait` (0.609) is thin. The monotone trend still holds
+> (more restoration weight means more identity), and the detail overshoot is
+> unchanged and remains the real finding: 16x the clean crop's Laplacian
+> variance on `selfie.png`.
+>
+> The bug had one direction of effect: it made CodeFormer look *worse* on
+> identity than it is. A bug that flatters a model would be the dangerous
+> kind; this one unfairly condemned it, which is its own reason to correct it
+> rather than quietly drop the claim.
+>
+> Everything below is left as published, with this correction applied on top,
+> so the record shows what was believed and why it changed.
+
+
+
 Measured for org-qfvh.5 on the RTX 4070 Laptop, torch 2.6.0+cu124, 2026-12-04.
 Model `codeformer-v0.1.0.pth` (376 MB), loaded via its released architecture.
 

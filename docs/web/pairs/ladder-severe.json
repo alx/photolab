@@ -2,5 +2,5 @@
   "recipe": "degrade ladder: severe (sigma 2.5) -> CodeFormer w=0.7",
   "before_caption": "before — blurred to sigma 2.5",
   "after_caption": "after — CodeFormer, fidelity 0.7",
-  "note": "Sharpness recovers 0.00003 to 0.00047, a 15.7x gain, and identity holds at 0.814 against the clean frame. Local contrast barely moves, so the repair is confined to the face. This is restoration of a degradation we applied ourselves, which is the only case where the original is known."
+  "note": "Sharpness recovers 0.00003 to 0.00047, a 15.7x gain, and identity holds at 0.905 against the clean frame. Colour is preserved: mean channel shift under 0.4 levels. Restoration of a degradation we applied ourselves, which is the only case where the original is known."
 }

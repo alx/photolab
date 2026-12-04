@@ -23,8 +23,8 @@ Budgets: **60 fps = 16.7 ms** for everything. The card is 8188 MiB.
 | **RVM MobileNetV3** (recurrent) | **3.60 ms** @512 | +220 MiB | n/a (matte) | **live** | 26% more than stateless and removes matte flicker. State is 400 KB. |
 | **Depth Anything V2 Small** | 39.4 ms @1080p | **+4516 MiB** @1080p | n/a | **live at reduced res only** | 2.4× the whole 60 fps budget, and 55% of the card, at 1080p. At 768²: 676 MiB. Live only as a downscaled tile; 1080p is post-capture. |
 | **NAFNet** (deblurring) | **3931 ms** @512 | not needed | not measured | **no** | 235× the 60 fps budget, **and it core-dumps at 256×256**. A model that segfaults on a valid input shape cannot go behind a camera. |
-| **CodeFormer** @ w=0.0 (default) | 121.1 ms/face | +1348 MiB | **0.504, 0.660, 0.594** | **post-capture, never at default** | Identity *below threshold* on 2 of 3 faces, and **5.4–12.1× the clean original's detail** = fabrication. |
-| **CodeFormer** @ w≥0.8 | 121.1 ms/face | +1348 MiB | 0.911, 0.807, 0.816 | **post-capture, opt-in** | Keeps the person. Still overshoots true detail 5–6×, so the gain is largely invented texture. Only defensible when the user asked for it. |
+| **CodeFormer** @ w=0.0 (default) | 121.1 ms/face | +1348 MiB | **0.722, 0.652, 0.609** *(corrected)* | **post-capture, never at default** | Identity *passes* the 0.60 threshold on all three, but `webcam-portrait` is at 0.609 — a thin margin — and the detail is **5.4–16× the clean original's**, which is fabrication. Disqualifier is invention, not identity. |
+| **CodeFormer** @ w≥0.8 | 121.1 ms/face | +1348 MiB | 0.914, 0.763, 0.879 *(corrected)* | **post-capture, opt-in** | Safest identity. Still overshoots true detail 5–6×, so the gain is largely invented texture. Only defensible when the user asked for it. |
 | **GFPGAN v1.4** | 234–573 ms/frame | **+988 MiB** @1080² | 0.837, 0.803, 0.917 | **post-capture, opt-in** | Preserves identity best among face-specialists and is the cheapest restorer. But it *removes* detail on 2 of 3 faces (0.73× and 0.03× of the original): it smooths, it does not restore. |
 | **Real-ESRGAN x4plus** | 1.5–16.9 s/frame | +1994 MiB @720p tiled | 0.700, 0.790, **0.941** | **post-capture, opt-in, tiled** | Best identity of all three, but slowest by 10×, and **untiled 1080p OOMs** (5.93 GiB for one step). Amplifies hardest on the softest source, which is where invention risk is highest. |
 | **NVIDIA Maxine** | unmeasured | unmeasured | unmeasured | **unmeasured** | Gated behind an NGC account with interactive terms. Not worked around; see the section below. |
@@ -49,10 +49,18 @@ cannot meet the budget, and the pipeline needs it.
 The issue asks for these explicitly, because a table reading "all good, use
 everything" is not a result. This one does not read that way.
 
-**1. The sharpest face is the wrong face.** CodeFormer produces 5–12× the true
-detail and, at its default, a face below the identity threshold on two of three
-subjects. It is the model a user would pick by looking at output, and it is the
-one that replaces them.
+**1. The sharpest face is the one that invents most.** CodeFormer produces
+5–16× the true detail. Its identity margin at default settings is thin
+(0.609 against a 0.60 threshold on one subject), and the detail it adds cannot
+have been recovered. It is the model a user would pick by looking at the
+output, and most of what they are looking at was not photographed.
+
+> **Correction.** This section originally claimed CodeFormer's default
+> "replaces the person" below the identity threshold on two of three faces.
+> That was wrong, and caused by a BGR/RGB swap in my own measurement scripts
+> rather than by the model. Corrected figures are in
+> `docs/bench/codeformer.md`; the retraction and its cause are recorded there
+> rather than quietly removed.
 
 **2. The model that keeps the person barely does anything.** GFPGAN preserves
 identity (0.80–0.92) and reduces detail below the input on two of three faces.
