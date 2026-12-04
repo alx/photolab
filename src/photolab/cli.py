@@ -101,6 +101,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_list_stages(sub)
     _add_bench(sub)
     _add_degrade(sub)
+    _add_identity(sub)
     _add_presets(sub)
     return p
 
@@ -188,6 +189,24 @@ def _add_corpus(sub: argparse._SubParsersAction) -> None:
 def _add_list_stages(sub: argparse._SubParsersAction) -> None:
     p = sub.add_parser("list-stages", help="list registered pipeline stages")
     p.set_defaults(func=cmd_list_stages)
+
+
+def _add_identity(sub: argparse._SubParsersAction) -> None:
+    p = sub.add_parser(
+        "identity",
+        help="check that a processed face is still the same person",
+    )
+    p.add_argument("reference", help="clean reference image of the subject")
+    p.add_argument("test", nargs="+", help="processed image(s) to check")
+    p.add_argument("--detector", required=True, metavar="PATH",
+                   help="YuNet ONNX face detector")
+    p.add_argument("--recogniser", required=True, metavar="PATH",
+                   help="SFace ONNX face recogniser")
+    p.add_argument("--threshold", type=float, default=None,
+                   help="cosine threshold (default: module default, 0.60)")
+    p.add_argument("--json", default=None, metavar="PATH",
+                   help="also write results as JSON to PATH")
+    p.set_defaults(func=cmd_identity)
 
 
 def _add_bench(sub: argparse._SubParsersAction) -> None:
@@ -499,6 +518,65 @@ def cmd_degrade(args: argparse.Namespace) -> int:
                 worst, clean_sharp,
             )
     return 0
+
+
+def cmd_identity(args: argparse.Namespace) -> int:
+    """Compare each test image's face against a clean reference of the subject.
+
+    Exits non-zero when a face is missing or the subject changed, so this can
+    gate a pipeline run rather than merely print a number.
+    """
+    from dataclasses import asdict
+
+    from photolab.identity import (
+        DEFAULT_THRESHOLD,
+        FAILURE_MODES,
+        FaceEmbedder,
+        IdentityError,
+    )
+
+    threshold = DEFAULT_THRESHOLD if args.threshold is None else args.threshold
+    try:
+        embedder = FaceEmbedder(args.detector, args.recogniser)
+    except IdentityError as exc:
+        print(str(exc), file=sys.stderr)
+        return 2
+
+    reference = FileBackend([args.reference]).grab()
+    rows: list[dict[str, Any]] = []
+    failures = 0
+    for path in args.test:
+        test = FileBackend([path]).grab()
+        result = embedder.compare(reference, test, threshold=threshold)
+        row = {"image": str(path), **asdict(result)}
+        rows.append(row)
+        if result.error is not None:
+            failures += 1
+            print(f"{path}: NO FACE — {result.error}")
+        elif not result.same_person:
+            failures += 1
+            print(
+                f"{path}: DIFFERENT PERSON — cosine {result.cosine:.3f} "
+                f"< {threshold:.2f}"
+            )
+        else:
+            print(
+                f"{path}: same person — cosine {result.cosine:.3f} "
+                f"(threshold {threshold:.2f})"
+            )
+        for note in result.notes:
+            print(f"    note: {note}")
+
+    print()
+    print("also inspect by eye, on every sample:")
+    for mode in FAILURE_MODES:
+        print(f"  - {mode}")
+
+    if args.json:
+        from photolab.metrics import dumps as json_dumps
+
+        Path(args.json).write_text(json_dumps(rows))
+    return 1 if failures else 0
 
 
 def cmd_bench(args: argparse.Namespace) -> int:
