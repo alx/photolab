@@ -99,6 +99,7 @@ def build_parser() -> argparse.ArgumentParser:
     _add_measure(sub)
     _add_corpus(sub)
     _add_list_stages(sub)
+    _add_bench(sub)
     _add_presets(sub)
     return p
 
@@ -186,6 +187,24 @@ def _add_corpus(sub: argparse._SubParsersAction) -> None:
 def _add_list_stages(sub: argparse._SubParsersAction) -> None:
     p = sub.add_parser("list-stages", help="list registered pipeline stages")
     p.set_defaults(func=cmd_list_stages)
+
+
+def _add_bench(sub: argparse._SubParsersAction) -> None:
+    p = sub.add_parser(
+        "bench",
+        help="measure a model's latency, VRAM and determinism on one image",
+    )
+    p.add_argument("image", help="input image")
+    p.add_argument("--depth-model", default=None, metavar="PATH",
+                   help="ONNX depth model to benchmark")
+    p.add_argument("--cpu", action="store_true",
+                   help="force the CPU provider, to prove the GPU path is real")
+    p.add_argument("--warmup", type=int, default=5, help="runs to discard first")
+    p.add_argument("--iterations", type=int, default=30, help="timed runs")
+    p.add_argument("--no-vram", action="store_true", help="skip VRAM sampling")
+    p.add_argument("--json", default=None, metavar="PATH",
+                   help="also write the raw result as JSON to PATH")
+    p.set_defaults(func=cmd_bench)
 
 
 def _add_presets(sub: argparse._SubParsersAction) -> None:
@@ -422,6 +441,48 @@ def cmd_presets(args: argparse.Namespace) -> int:
         except Exception as exc:  # noqa: BLE001 - a broken preset must not hide the others
             detail = f"INVALID: {exc}"
         print(f"{name:20s} {detail}")
+    return 0
+
+
+def cmd_bench(args: argparse.Namespace) -> int:
+    """Benchmark one model on one image.
+
+    Deliberately narrow: it measures what the harness can defend (latency
+    percentiles, VRAM delta with its method, provider as the session reports
+    it, and whether the model is even deterministic) and refuses to imply more.
+    """
+    from photolab.bench import bench, dumps, report
+
+    if not args.depth_model:
+        print("nothing to benchmark: pass --depth-model PATH", file=sys.stderr)
+        return 2
+
+    path = Path(args.depth_model)
+    if not path.is_file():
+        raise FileNotFoundError(f"model not found: {path}")
+
+    buf = FileBackend([args.image]).grab()
+    from photolab.depth import OnnxDepthEstimator
+
+    providers = ["CPUExecutionProvider"] if args.cpu else None
+    est = OnnxDepthEstimator(str(path), providers=providers)
+
+    result = bench(
+        f"depth:{path.stem}",
+        lambda: est.estimate(buf),
+        model_path=path,
+        input_shape=buf.shape,
+        providers_requested=est.requested_providers,
+        providers_actual=est.providers,
+        warmup=args.warmup,
+        iterations=args.iterations,
+        measure_vram=not args.no_vram,
+    )
+    print(report([result]))
+
+    if args.json:
+        Path(args.json).write_text(dumps([result]) + "\n")
+        log.info("wrote %s", args.json)
     return 0
 
 

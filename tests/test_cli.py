@@ -261,3 +261,21 @@ def test_measure_without_inputs_explains_itself(capsys):
 
 def test_measure_missing_file_is_a_clear_error(tmp_path, capsys):
     assert main(["measure", str(tmp_path / "nope.png")]) == 1
+
+
+# -- bench ------------------------------------------------------------------
+
+def test_bench_without_a_model_says_what_is_missing(tmp_path, capsys):
+    """The command must explain itself rather than exit 0 having done nothing."""
+    rc = main(["bench", "anything.png"])
+    assert rc == 2
+    assert "depth-model" in capsys.readouterr().err
+
+
+def test_bench_refuses_a_missing_model(tmp_path):
+    shot = CORPUS / "mid.png"
+    if not shot.is_file():
+        pytest.skip("corpus not captured")
+    # main() turns file errors into exit code 1 and a logged message, rather
+    # than a traceback; that is the convention every other command follows.
+    assert main(["bench", str(shot), "--depth-model", str(tmp_path / "nope.onnx")]) == 1
