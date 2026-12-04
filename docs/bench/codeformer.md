@@ -260,3 +260,115 @@ see was not captured.
 soft crop as ground truth. A genuinely sharp reference (`.2.2`) would show
 CodeFormer's overshoot as *larger*, not smaller. The direction of the finding
 is safe; the magnitudes will grow.
+
+---
+
+# Real-ESRGAN — and the tiling threshold it exposes
+
+Same three faces, same σ2.5 degradation, same identity metric. `RealESRGAN_x4plus`
+(67 MB), half precision, `outscale=1` so the output is the same size as the
+input (otherwise "detail gain" would just be resolution).
+
+| face | clean detail | Real-ESRGAN | ratio | identity |
+|---|---|---|---|---|
+| selfie.png | 743.5 | 312.4 | 0.42× | 0.700 |
+| img130.jpg | 5940.3 | 311.1 | **0.05×** | 0.790 |
+| webcam portrait | 11.1 | 25.3 | **2.28×** | **0.941** |
+
+It is the middle of the road, and the pattern is interesting: **the softer the
+source, the more it amplifies.** On the detailed `img130` it destroys 95% of
+the detail; on the soft webcam frame it roughly doubles it; on `selfie` it
+reduces it. That is consistent with a general-purpose upscaler applying its
+learned prior where it has least information to contradict it.
+
+Its identity scores are the **best of the three** (0.700/0.790/**0.941**). That
+is expected rather than impressive: a general super-resolution network is not
+trying to synthesise a canonical face the way CodeFormer is, so it stays closer
+to whatever it was given.
+
+## The tiling threshold — measured, as org-qfvh.5 asks
+
+**At 1080p with `tile=0`, Real-ESRGAN OOMs on this 8188 MiB card**, requesting
+**5.93 GiB for a single upsample step**:
+
+```
+torch.OutOfMemoryError: Tried to allocate 5.93 GiB.
+GPU 0 has a total capacity of 7.60 GiB of which 4.13 GiB is free.
+```
+
+This is the concrete answer to "these are VRAM-hungry at 1080p and may need
+tiling; report the tiling threshold found". The threshold is not a resolution
+that works — it is that **untiled operation at 1080p does not fit at all**.
+It is a 4× network, so activations scale with the *upsampled* area.
+
+With `tile=256, tile_pad=10`:
+
+| input | VRAM after first run |
+|---|---|
+| weights loaded | +218 MiB |
+| 256² | +990 MiB |
+| 512² | +1408 MiB |
+| 720² | +1994 MiB |
+
+So `tile=256` keeps one 720p frame to 1994 MiB (24% of the card) where
+untiled 1080p needs more than the card has. **CodeFormer at 512² needs 1348
+MiB**, so a post-capture run doing both should tile and should not hold both
+resident at 1080p — which is what `docs/ARCHITECTURE-PROPOSAL.md` predicted
+and now has a number for.
+
+## Cost
+
+| measurement | value |
+|---|---|
+| 720p frame, tile=256 | 1.5–4.2 s |
+| 720p frame with a large face | **16.9 s** |
+
+Real-ESRGAN is by far the slowest of the three, and the 16.9 s case is a
+genuine outlier worth flagging: it was the image with the most detail, so the
+tiled path did the most work per tile. Post-capture only, and it needs a
+progress indicator, not just a spinner.
+
+## Licence
+
+| component | licence | commercial |
+|---|---|---|
+| Real-ESRGAN code | BSD-3-Clause | yes |
+| `RealESRGAN_x4plus` weights | BSD-3-Clause (per the repo's LICENSE) | yes |
+| `BasicSR` | Apache-2.0 | yes |
+
+Code and weights checked separately as the issue requires; both are permissive.
+
+## Trap
+
+`realesrgan/version.py` is generated at install time and absent from a git
+clone — the same defect as `basicsr/version.py`. Without it,
+`import realesrgan` fails on `__version__`.
+
+---
+
+# Summary across all three
+
+| model | detail vs truth | identity (3 faces) | latency | VRAM | verdict |
+|---|---|---|---|---|---|
+| CodeFormer w=0.0 | **5.4–12.1× over** | **0.504, 0.660, 0.594** | 121 ms/crop | 1348 MiB | fabricates, replaces subject |
+| CodeFormer w=1.0 | still 5–6× over | 0.911, 0.807, 0.816 | 121 ms/crop | 1348 MiB | safer, still inventing |
+| GFPGAN v1.4 | **0.03–1.5× under** | 0.837, 0.803, 0.917 | 234–573 ms/frame | not measured | preserves, barely restores |
+| Real-ESRGAN x4plus | 0.05–2.28× | 0.700, 0.790, **0.941** | 1.5–16.9 s | 1994 MiB @720p tiled | middle; best identity |
+
+**No model restores detail that was genuinely recoverable, because in this
+test none was.** The three differ in *how* they fail to do that:
+
+* CodeFormer invents a plausible face and does not keep the person.
+* GFPGAN keeps the person and smooths.
+* Real-ESRGAN keeps the person best and amplifies hardest on the softest input.
+
+The recommendation for `org-qfvh.6` is therefore uniform and uncomfortable:
+**all three are post-capture only, off by default, and labelled `restored`.**
+None earns a place in a live path, and none should be on by default for a user
+who has not asked for a synthetic face.
+
+The single most useful consequence of this whole exercise is not the ranking.
+It is that the `provenance: "restored"` field in `docs/ARCHITECTURE-PROPOSAL.md`
+is doing real work: these outputs are *indistinguishable from capture* to a
+viewer, and the only thing standing between them and a false claim is that
+label.
