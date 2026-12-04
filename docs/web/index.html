@@ -69,10 +69,10 @@
 <header>
   <h1>photolab — before / after</h1>
   <p class="sub">
-    Images built from commit <code>5a0c5b9</code>
+    Images built from commit <code>d90c0b9</code>
     on <code>main</code>
-    (2026-12-04T10:07:56+01:00)
-    · site: show the tone stack on a webcam frame, where it earns its keep
+    (2026-12-04T10:09:52+01:00)
+    · site: add the bokeh pair for the webcam frame
   </p>
 </header>
 
@@ -148,6 +148,28 @@
     <div class="col">
       <img src="pairs/photo-tuned.after.jpg" alt="photo-tuned, after" loading="lazy">
       <span class="cap">after — tone stack</span>
+    </div>
+  </div>
+</section>
+
+<section class="pair">
+  <div class="pair-head">
+    <h2>webcam-portrait</h2>
+    <span class="tag">recipe: portrait-tuned (bokeh, shadowlift, localcontrast, tonemap)</span>
+  </div>
+  <p class="note">The whole pipeline on a webcam frame: depth first, then tone. The geometry behaves the way it should — mean local detail falls 84% in the far quartile, 80% mid-far, 60% mid-near and only 31% in the near one, and the third panel is the estimate that drove it, recorded as monocular-estimated in the sidecar rather than measured. The depth map itself has real structure here (std 0.214 against 0.231 for a phone photo of the same frame size), so the estimator is not guessing. What limits this pair is the source, not the stage: this camera is about seven times softer than a phone photo of the same resolution, and the frame is dark, so there is little fine detail for a blur to visibly remove and the runs merge more than they would on a sharp capture. The tone half does the heavy lifting on this image, taking mean luma 0.172 -&gt; 0.499 with clipping unchanged. Compare the phone-photo pair above for what the same blur looks like with detail to spare.</p>
+  <div class="cols three">
+    <div class="col">
+      <img src="pairs/webcam-portrait.before.jpg" alt="webcam-portrait, before" loading="lazy">
+      <span class="cap">before — webcam, as captured</span>
+    </div>
+    <div class="col">
+      <img src="pairs/webcam-portrait.after.jpg" alt="webcam-portrait, after" loading="lazy">
+      <span class="cap">after — depth blur + tone stack</span>
+    </div>
+    <div class="col">
+      <img src="pairs/webcam-portrait-depth.jpg" alt="webcam-portrait, depth (inferred)" loading="lazy">
+      <span class="cap">depth (inferred)</span>
     </div>
   </div>
 </section>
