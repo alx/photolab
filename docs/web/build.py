@@ -194,6 +194,10 @@ def render(pairs: list[dict[str, str]]) -> str:
     {f"({html.escape(when)})" if when else ""}
     · {html.escape(subject) if subject else "no commit message"}
   </p>
+  <p class="sub">
+    Real photographs through severe blur and restoration:
+    <a href="gallery.html" style="color:var(--accent)">gallery.html</a>
+  </p>
 </header>
 {rows}
 <footer>
