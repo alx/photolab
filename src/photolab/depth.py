@@ -17,6 +17,7 @@ from typing import Protocol, runtime_checkable
 import numpy as np
 
 from photolab.imagebuf import ImageBuf
+from photolab.infer import make_session
 
 log = logging.getLogger(__name__)
 
@@ -86,30 +87,24 @@ class OnnxDepthEstimator:
         self.name = f"depth-onnx:{model_path.rsplit('/', 1)[-1]}"
         self._input_size = _fit_patch(input_size, self.PATCH)
 
-        # cuBLAS/cuDNN may come from pip wheels rather than the system. The
-        # dynamic loader does not search site-packages, so the CUDA provider
-        # would fail to dlopen and onnxruntime would silently use the CPU.
-        self.cuda_libs_preloaded = _preload_packaged_cuda_libs()
-
         so = ort.SessionOptions()
         so.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-        chosen = providers or _default_providers(ort)
-        self._sess = ort.InferenceSession(model_path, so, providers=chosen)
+        # Provider selection, the CUDA preload and the fallback warning are one
+        # mechanism in photolab.infer, not this class's business. Building the
+        # session through make_session() is what guarantees the preload happens
+        # before the provider is created -- the ordering that, when forgotten,
+        # silently produces a CPU session.
+        self._sess, record = make_session(
+            model_path, providers, options=so
+        )
         self._input_name = self._sess.get_inputs()[0].name
-        # Report what the session actually built, not what was requested.
-        # onnxruntime-gpu advertises CUDAExecutionProvider even when its CUDA
-        # libraries are missing, then silently falls back to CPU at session
-        # creation. `get_available_providers()` is therefore not an answer to
-        # "will this run on the GPU" -- only the built session is.
-        self.providers = list(self._sess.get_providers())
-        self.requested_providers = list(chosen)
-        if "CUDAExecutionProvider" in chosen and "CUDAExecutionProvider" not in self.providers:
-            log.warning(
-                "requested the CUDA depth provider but onnxruntime %s built a CPU "
-                "session; install the CUDA/cuDNN versions it expects, or pin an "
-                "onnxruntime build matching the system CUDA",
-                ort.__version__,
-            )
+        # The record is the single source of truth for what happened, including
+        # whether the GPU was silently not used. Kept on the instance as well as
+        # returned so existing callers (and the sidecar writer) can read it.
+        self.provider_record = record
+        self.cuda_libs_preloaded = record.cuda_libs_preloaded
+        self.providers = list(record.actual)
+        self.requested_providers = list(record.requested)
 
     def estimate(self, buf: ImageBuf) -> np.ndarray:
         import cv2
@@ -126,51 +121,6 @@ class OnnxDepthEstimator:
         depth = np.squeeze(out)
         depth = cv2.resize(depth, (buf.width, buf.height), interpolation=cv2.INTER_CUBIC)
         return normalise(depth)
-
-
-def _default_providers(ort_module) -> list[str]:
-    available = ort_module.get_available_providers()
-    if "CUDAExecutionProvider" in available:
-        return ["CUDAExecutionProvider", "CPUExecutionProvider"]
-    return ["CPUExecutionProvider"]
-
-
-def _preload_packaged_cuda_libs() -> int:
-    """Make pip-installed CUDA libraries resolvable without an env var.
-
-    `nvidia-*-cu12` wheels install libcudnn.so.9 and friends under
-    `site-packages/nvidia/*/lib`. The dynamic loader does not search there, and
-    glibc reads `LD_LIBRARY_PATH` exactly once at process start, so setting it
-    from Python is too late. Importing the nvidia namespace package does not fix
-    it either.
-
-    Preloading the shared objects with RTLD_GLOBAL does, because the loader then
-    already has the sonames satisfied when onnxruntime dlopens its CUDA
-    provider. This is what makes `photolab capture --depth-model ...` use the
-    GPU with nothing exported in the shell.
-
-    Harmless when cuDNN is a system install: the preload just resolves to the
-    same libraries from the wheel cache. Returns how many objects were loaded.
-    """
-    import ctypes
-    import sysconfig
-    from pathlib import Path
-
-    nvidia = Path(sysconfig.get_paths()["purelib"]) / "nvidia"
-    if not nvidia.is_dir():
-        return 0
-
-    loaded = 0
-    for so in sorted(nvidia.glob("*/lib/*.so*")):
-        try:
-            ctypes.CDLL(str(so), mode=ctypes.RTLD_GLOBAL)
-        except OSError:
-            # A lib that needs a CUDA 13 runtime will fail on a CUDA 12 box;
-            # that is not fatal, the ones that matter load.
-            log.debug("could not preload %s", so.name)
-        else:
-            loaded += 1
-    return loaded
 
 
 def _fit_patch(size: tuple[int, int], patch: int) -> tuple[int, int]:
