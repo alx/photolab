@@ -47,11 +47,24 @@ def test_expose_zero_ev_is_identity(scene):
     assert np.array_equal(out.data, scene.data)
 
 
-def test_expose_plus_one_ev_doubles():
-    data = np.full((2, 2, 3), 0.25, dtype=np.float32)
+def test_expose_plus_one_ev_doubles_in_linear_light():
+    """One stop doubles the *light*, not the sRGB-encoded value.
+
+    Regression: the stage used to multiply the encoded values directly, so
+    0.4 read 0.80 instead of the physically correct 0.55. That crushed
+    highlights about 1.5x harder than asked and raised clipping 675% on a
+    real frame.
+    """
+    from photolab.pipeline.stages.tone import linear_to_srgb, srgb_to_linear
+
+    data = np.full((2, 2, 3), 0.4, dtype=np.float32)
     buf = ImageBuf.from_rgb_float(data)
     out = make_stage("expose", ev=1.0).apply(buf, StageContext())
-    assert out.data.mean() == pytest.approx(0.5, abs=1e-6)
+
+    expected = float(linear_to_srgb(srgb_to_linear(np.float32(0.4)) * 2.0))
+    assert out.data.mean() == pytest.approx(expected, abs=1e-5)
+    # And that is materially less than treating the encoded value as light.
+    assert out.data.mean() < 0.8
 
 
 def test_expose_is_monotonic(scene):

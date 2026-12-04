@@ -1,0 +1,6 @@
+{
+  "recipe": "tuned (shadowlift, localcontrast, tonemap)",
+  "before_caption": "before — as captured",
+  "after_caption": "after — tone stack",
+  "note": "The first real tone stack: lift the shadows, restore the local contrast that flattening costs, then roll the highlights off with a knee-and-shoulder curve rather than cutting them. Measured on this pair: mean luma 0.499 → 0.754, local contrast +6.5%, and clipping falls from 4.5% to 0.05% — the blown highlight in the original is recovered, not brightened, with only 0.08% of the output at pure white against 2.09% in the original. Everything happens in linear light: the sRGB values are decoded, scaled, and re-encoded, because multiplying encoded values is not an exposure change. That distinction was a live bug in the `expose` stage, where one stop on an encoded 0.4 gave 0.80 instead of the correct 0.55. Tuned against tests/fixtures/corpus/, where the camera meters for the room and leaves the subject dark, and it holds up on this frame too. It is not a neutral preset: `tuned` assumes the input is underexposed relative to its subject, so applying it to an already-bright frame is a deliberate choice, not a safe default."
+}

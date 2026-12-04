@@ -13,11 +13,23 @@ from photolab.pipeline.base import Pipeline, StageContext, make_stage
 
 
 def test_stages_run_in_order(scene):
+    """Two +1 EV stages must equal one +2 EV stage, in linear light.
+
+    This pins *order independence of identical exposures* rather than the
+    arithmetic of a particular multiply: the stage converts sRGB to linear,
+    scales, and converts back, so `scene * 4.0` in encoded space is the wrong
+    expectation (it was what the buggy version did).
+    """
+    from photolab.pipeline.stages.tone import linear_to_srgb, srgb_to_linear
+
     pipe = Pipeline([make_stage("expose", ev=1.0), make_stage("expose", ev=1.0)])
     out = pipe.run(scene, StageContext())
-    # Two +1 EV stages = +2 EV = 4x, clipped.
-    expected = np.clip(scene.data * 4.0, 0.0, 1.0)
-    assert np.allclose(out.data, expected, atol=1e-6)
+
+    expected = linear_to_srgb(np.clip(srgb_to_linear(scene.data) * 4.0, 0.0, 1.0))
+    assert np.allclose(out.data, expected, atol=1e-5)
+
+    single = make_stage("expose", ev=2.0).apply(scene, StageContext())
+    assert np.allclose(out.data, single.data, atol=1e-5)
 
 
 def test_disabled_stage_is_skipped(scene):
@@ -78,7 +90,7 @@ def test_stage_dumps_written(scene, tmp_path):
 # Re-bless deliberately:  UPDATE_GOLDEN=1 pytest tests/test_pipeline_golden.py
 GOLDEN = {
     "neutral": "3277b5d4b78b6341d735beed7c7ede1898d3fa562aac0e57033656ba2a62672b",
-    "brighter": "ceafe36788904f308ed6d4f3a7b29d0a3ded288e558623d3f60a782e2d3c66d5",
+    "brighter": "7a832825bc6baa27a54bc0dba8d82ced29ecbc97720c30cd5bcb0ffaba81985b",
 }
 
 

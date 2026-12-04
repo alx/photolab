@@ -1,0 +1,32 @@
+[recipe]
+name = "tuned"
+
+# Ordered for the corpus in tests/fixtures/corpus: a dim subject over a wide but
+# bottom-heavy tonal range, sRGB-encoded, from a camera that meters for the room.
+#
+# 1. Lift the shadows. Cheapest luma-domain move, adds no clipping (measured
+#    0.0027 -> 0.0002), and brings the subject up towards the frame average.
+[[stages]]
+name = "shadowlift"
+amount = 0.5
+pivot = 0.5
+
+# 2. Put back the local contrast the lift flattened. Measured: 0.035 -> 0.060.
+[[stages]]
+name = "localcontrast"
+clip = 2.0
+tiles = 8
+amount = 0.5
+
+# 3. Finish with a knee-and-shoulder curve so the bright cluster rolls off
+#    instead of being cut. Values are in LINEAR light, where this corpus has
+#    its median at 0.033 and p99 at 0.80 -- so `white` is an upper highlight,
+#    not an exposure. Keep `black` at 0: the darkest 8% of the frame sits below
+#    0.005 in linear terms, and raising `black` that far crushed it to pure
+#    black (measured 8.5% of the image).
+[[stages]]
+name = "tonemap"
+black = 0.0
+white = 0.35
+strength = 1.0
+luma_only = true

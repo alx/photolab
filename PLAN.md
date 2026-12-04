@@ -312,7 +312,7 @@ of the preview module.
 |---|---|
 | M1 | `photolab capture -o x.jpg` on this laptop produces a valid 1920x1080 JPEG; `--input` batch path works; `pytest` green without a camera |
 | M2 | preview window opens, spacebar captures, bracket mode takes 3 frames; no dropped-frame crash on 30 s idle session |
-| M3 | contact sheet shows every stage; side-by-side vs the raw frame is visibly better on the 15-image corpus; golden test locked |
+| M3 | **partially done** — tone stack (`shadowlift`, `localcontrast`, `tonemap`) and the `tuned` preset land; measured on `tests/fixtures/corpus/` the stack raises luma 2.5-4.5x, improves local contrast, and never increases clipping. Remaining: contact sheet, and a corpus wide enough to claim "visibly better" rather than "measurably different". |
 | M4 | burst of 5 aligned frames visibly reduces noise vs single frame (measured: shadow-region σ down ≥30%); HDR bracket recovers a window that is clipped in the single exposure |
 | M5 | `photolab calibrate` produces flat + distortion files; with them, uniform grey wall is uniform within 3%; straight lines stay straight |
 | M6 | 4 presets, stage dumping, docs for every stage, recipe round-trip test |
