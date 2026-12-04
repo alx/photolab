@@ -4,7 +4,9 @@ A design document, not an implementation. It answers the five questions the
 issue asks, each with a number from the benchmarks. Where a number does not
 exist yet, it says so rather than filling the gap with a preference.
 
-Status: **proposal, for review.** Nothing here is built.
+Status: **steps 1 and 2 are built** (`photolab.infer.providers`,
+`photolab.infer.session`); the rest is proposal. See
+`docs/PROVIDERS.md` and the session notes below.
 
 ---
 
@@ -337,5 +339,27 @@ as though they were the same measurement.
 4. `photolab.infer.tiling`.
 5. `photolab.pipeline.stages.matting` — the first consumer of 1–3.
 
-Steps 1 and 2 need no model and no new dependency, which is why they come
-before anything that can be blocked on the missing reference capture.
+Steps 1 and 2 need no model and no new dependency, which is why they came
+before anything blocked on the missing reference capture. Both are now built:
+
+### Step 2 as built — `photolab.infer.session`
+
+`ModelSession` / `session()` measure the VRAM *peak* rather than the weight
+size, because the measurements showed those differ by 20× for depth (212 MiB
+loaded, 4516 MiB at 1080p). `close()` releases the session and the memory is
+genuinely returned:
+
+```
+peak inside block : +4516 MiB
+after release     :  +148 MiB   <- the CUDA context, which is not reclaimable
+```
+
+So the context overhead is measured (148–154 MiB depending on run) rather than
+assumed, and the module reports it instead of pretending a release is total.
+
+`check_budget()` refuses a load that would exceed the card, because an OOM
+halfway through a tiled restore leaves partial output and a confusing
+traceback. The measured compound figures make one thing precise that the
+proposal only suspected: **depth@1080p + CodeFormer + Real-ESRGAN is 8012 of
+8188 MiB.** Three large models at full resolution fit with 176 MiB spare, so
+the danger is not the third model — it is the allocation after it.
